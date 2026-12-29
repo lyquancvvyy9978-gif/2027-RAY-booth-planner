@@ -1999,10 +1999,11 @@
         </div>
 
         <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:11.5px;color:var(--text-secondary);line-height:1.55;">
-          <strong style="color:var(--text-primary);display:block;margin-bottom:3px;">預設領域優先區域規則（排滿為止，超出自動順排他區）</strong>
-          • <strong style="color:#ea580c;">AI應用</strong>：優先排入 <strong>P100~P700、Q100~Q700</strong><br />
-          • <strong style="color:#2563eb;">智慧治理</strong>：優先排入 <strong>P1200~P700、Q100~Q700</strong><br />
-          • <strong style="color:#dc2626;">安全城市</strong>：優先排入 <strong>P900~P500（P區主走道以下）</strong>
+          <strong style="color:var(--text-primary);display:block;margin-bottom:3px;">智慧排位核心規則（已整合實務範本排法）</strong>
+          • <strong>由東向西集中</strong>：優先排滿 Q1000 / P1000 以東，滿額再向西擴展；走道邊線自動對齊拉直<br />
+          • <strong>大小分層</strong>：20 攤以上大館優先卡位 6.1m 主走道轉角第一排；1~2 攤優先貼靠東牆（Q100/P100 以東）、北牆與大館夾縫<br />
+          • <strong style="color:#ea580c;">AI應用</strong>：優先 <strong>P100~P700、Q100~Q700</strong>（同次領域自動聚落） · <strong style="color:#2563eb;">智慧治理</strong>：優先 <strong>P1200~P700、Q100~Q700</strong><br />
+          • <strong style="color:#dc2626;">安全城市</strong>：優先 <strong>P900~P500（P區主走道以下）</strong> · <strong style="color:#059669;">能源轉型</strong>：優先 <strong>P700~P1000 南側 &amp; Q500~Q800</strong>
         </div>
 
         <div class="csv-options-row" style="margin-bottom:0;">
@@ -4312,25 +4313,47 @@
       };
       fixedBooths.forEach(markBoothOccupied);
 
-      // Domain zone-priority anchors matching user zoning rules
+      // Domain zone-priority anchors matching user zoning rules + learned reference layout
       const domainAnchors = {
-        safe:     { c: 20, r: 34 }, // P900~P500 P區主走道以下
-        ai:       { c: 30, r: 22 }, // P100~P700 & Q100~Q700
-        gov:      { c: 13, r: 24 }, // P1200~P700 & Q100~Q700
-        energy:   { c: 5,  r: 12 }, // Q1100~Q1400 西北區
-        facility: { c: 18, r: 12 }  // Q600~Q1000 中北區
+        safe:     { c: 22, r: 34 }, // P900~P500 P區主走道以下
+        ai:       { c: 31, r: 22 }, // P100~P700 & Q100~Q700 (東半場黃金入口側)
+        gov:      { c: 16, r: 20 }, // P1000~P700 & Q100~Q700 (優先 1000 以東，再擴至 P1200)
+        energy:   { c: 16, r: 34 }, // P700~P1000 P區主走道以下 & Q500~Q800
+        facility: { c: 22, r: 12 }  // Q500~Q700 中北區
       };
-      // Placement priority: safe first (dedicated compact bottom strip), then ai, then gov, then energy/facility
+      // Placement priority: safe (compact dedicated south strip) -> ai -> gov -> energy -> facility
       const domainOrder = { safe: 0, ai: 1, gov: 2, energy: 3, facility: 4 };
       const domainCentroids = {};
+      const subcatCentroids = {};
+
+      // Track placed booth edges for corridor-straightening alignment (走道拉直對齊)
+      const alignedColEdges = new Set([12, 20, 26, 28, 38]);
+      const alignedRowEdges = new Set([0, 6, 8, 19, 30, 32, 38]);
+      const recordEdgeAlignment = (c0, r0, cols, rows, size) => {
+        if (size >= 3) {
+          alignedColEdges.add(c0);
+          alignedColEdges.add(c0 + cols);
+          alignedRowEdges.add(r0);
+          alignedRowEdges.add(r0 + rows);
+        }
+      };
+
+      // Precompute 6.1m main-aisle intersection corners (黄金主走道十字轉角)
+      const isMainCrossCorner = (c, r) => {
+        const adjH = mask[r - 1]?.[c] === 'M' || mask[r + 1]?.[c] === 'M';
+        const adjV = mask[r]?.[c - 1] === 'M' || mask[r]?.[c + 1] === 'M';
+        return adjH && adjV;
+      };
+      const mainFlushRows = new Set([5, 8, 29, 32]); // Flush against Q/P 6.1m main aisles
+      const mainFlushCols = new Set([9, 12, 25, 28]); // Flush against Q1000/P1000 & Q500/P500
 
       // Exact domain preferred-zone predicates (cols: 0=Q1400..39=Q100 east; rows: 0..18=Q, 19..37=P, 32..37=below P main aisle)
-      const hasDomainPreferredZone = (domain) => domain === 'ai' || domain === 'gov' || domain === 'safe';
+      const hasDomainPreferredZone = (domain) => domain === 'ai' || domain === 'gov' || domain === 'safe' || domain === 'energy';
       const isInDomainPreferredZone = (domain, c0, r0, cols, rows) => {
         const c1 = c0 + cols - 1;
         const r1 = r0 + rows - 1;
         if (domain === 'safe') {
-          // P900 (col 14) ~ P500 (col 25, west of 6m P500 aisle 26..27), P區主走道以下 (rows 32..37)
+          // P900 (col 14) ~ P500 (col 25, west of 6m P500 aisle), P區主走道以下 (rows 32..37)
           return r0 >= 32 && r1 <= 37 && c0 >= 14 && c1 <= 25;
         }
         if (domain === 'ai') {
@@ -4343,20 +4366,46 @@
           const inQ100to700 = r0 >= 0 && r1 <= 18 && c0 >= 20 && c1 <= 39;
           return inP1200to700 || inQ100to700;
         }
+        if (domain === 'energy') {
+          // Learned reference: P700~P1000 below P main aisle (cols 12..19, rows 32..37) OR Q500~Q800 (cols 17..25, rows 8..18)
+          const inPSouth = r0 >= 32 && r1 <= 37 && c0 >= 12 && c1 <= 19;
+          const inQMid = r0 >= 8 && r1 <= 18 && c0 >= 17 && c1 <= 25;
+          return inPSouth || inQMid;
+        }
         return true;
       };
 
-      // Seed centroids from already-locked booths of each domain
+      // Seed centroids & alignment edges from already-locked booths
       fixedBooths.forEach(b => {
-        const bc = (b.x - cfg.originX) / cfg.cellW + b.cols / 2;
-        const br = (b.y - cfg.originY) / cfg.cellH + b.rows / 2;
+        const c0 = Math.max(0, Math.round((b.x - cfg.originX) / cfg.cellW));
+        const r0 = Math.max(0, Math.round((b.y - cfg.originY) / cfg.cellH));
+        recordEdgeAlignment(c0, r0, b.cols, b.rows, b.size);
+        const bc = c0 + b.cols / 2;
+        const br = r0 + b.rows / 2;
         if (!domainCentroids[b.domain]) domainCentroids[b.domain] = { sumC: 0, sumR: 0, count: 0 };
         domainCentroids[b.domain].sumC += bc;
         domainCentroids[b.domain].sumR += br;
         domainCentroids[b.domain].count += 1;
+        if (b.domain === 'ai' && b.subcat) {
+          const sk = `ai:${b.subcat}`;
+          if (!subcatCentroids[sk]) subcatCentroids[sk] = { sumC: 0, sumR: 0, count: 0 };
+          subcatCentroids[sk].sumC += bc;
+          subcatCentroids[sk].sumR += br;
+          subcatCentroids[sk].count += 1;
+        }
       });
 
+      // Tiered Anchor-First sorting:
+      // 1) Flagship anchors (>=20) claim 6.1m main-aisle crossroads first
+      // 2) Medium islands (3..19) fill secondary prime zones cleanly
+      // 3) Small booths (1..2) pack east wall (col 39), north wall (row 0), and infill gaps last
+      const sizeTierRank = (sz) => (sz >= 20 ? 0 : sz >= 3 ? 1 : 2);
       const sorted = itemsToPlace.slice().sort((a, b) => {
+        // Always secure compact 'safe' south strip first so AI/Gov don't crowd it
+        if (a.domain === 'safe' && b.domain !== 'safe') return -1;
+        if (b.domain === 'safe' && a.domain !== 'safe') return 1;
+        const ta = sizeTierRank(a.size), tb = sizeTierRank(b.size);
+        if (ta !== tb) return ta - tb;
         if (strategy === 'size') {
           return b.size - a.size || (domainOrder[a.domain] ?? 9) - (domainOrder[b.domain] ?? 9);
         }
@@ -4395,49 +4444,95 @@
 
       const scoreCandidate = (c0, r0, cols, rows, item, isStrictPass) => {
         let score = 0;
+        const c1 = c0 + cols - 1;
+        const r1 = r0 + rows - 1;
         const isl = islandMap[r0]?.[c0];
 
+        // 1. East-of-1000 Concentration (由東向西集中：優先使用 Q1000/P1000 以東 cols 12..39)
+        if (c0 >= 12) {
+          score += 180;
+          // Gentle east bias toward Main Entrance foyer (cols 28..37) for AI
+          if (item.domain === 'ai' && c0 >= 28) score += 35;
+        } else {
+          // West of Q1000/P1000 (cols 0..9): only used when east is full (keep west reserved)
+          score -= 120;
+        }
+
+        // 2. Island / Block fit
         if (isStrictPass && isl) {
           if (isl.width <= 2) {
-            // Exact fit to narrow 1-col / 2-col islands gets top priority
-            if (cols === isl.width) score += 130;
+            if (cols === isl.width) score += 110;
             else if (cols < isl.width) score -= (isl.width - cols) * 18;
           } else {
-            // Wide open zone: reward balanced alignment against zone borders
             const aspect = Math.max(cols / rows, rows / cols);
-            score += 95 - aspect * 4;
-            if (c0 === isl.minC || c0 + cols - 1 === isl.maxC) score += 20;
+            score += 85 - aspect * 4;
+            if (c0 === isl.minC || c1 === isl.maxC) score += 18;
           }
-          if (rows === isl.height) score += 75;
-          if (r0 === isl.minR || r0 + rows - 1 === isl.maxR) score += 22;
+          if (rows === isl.height) score += 65;
+          if (r0 === isl.minR || r1 === isl.maxR) score += 20;
         } else {
           const aspect = Math.max(cols / rows, rows / cols);
           score -= aspect * 8;
         }
 
-        // Main-aisle frontage bonus (especially valuable for larger booths)
+        // 3. Main-aisle frontage, crossroads corners & flush alignment (大攤卡主走道轉角 + 基準線拉直)
         let frontage = 0;
-        for (let r = r0; r < r0 + rows; r++) {
-          for (let c = c0; c < c0 + cols; c++) {
+        let hasCorner = false;
+        for (let r = r0; r <= r1; r++) {
+          for (let c = c0; c <= c1; c++) {
             if (mainAisleAdj[r][c]) frontage++;
+            if (isMainCrossCorner(c, r)) hasCorner = true;
           }
         }
-        score += frontage * (item.size >= 6 ? 8 : 3.5);
+        const flushMainRow = mainFlushRows.has(r0) || mainFlushRows.has(r1);
+        const flushMainCol = mainFlushCols.has(c0) || mainFlushCols.has(c1);
 
-        // Edge-hugging & compactness bonus
+        if (item.size >= 20) {
+          // Flagship anchors strongly claim 6.1m main-aisle intersections & flush first row
+          if (hasCorner) score += 145;
+          score += frontage * 15;
+          if (flushMainRow) score += 65;
+          if (flushMainCol) score += 50;
+        } else if (item.size >= 3) {
+          if (hasCorner) score += 45;
+          score += frontage * (item.size >= 6 ? 8 : 4);
+          if (flushMainRow) score += 35;
+          if (flushMainCol) score += 25;
+        } else {
+          // 4. Small booths (1~2): prefer east wall (col 39), north wall (row 0), and mid-hall infill
+          if (c0 === 39) score += 135; // 最東側靠牆單排 (Q100/P100 以東)
+          else if (r0 === 0) score += 80; // 最北側靠牆頂列
+          else if (r0 >= 13 && r1 <= 24) score += 45; // 中段大館間夾層
+          if (hasCorner) score -= 70; // 避免 1~2 格佔掉黃金主走道轉角
+        }
+
+        // 5. Corridor-straightening edge alignment (走道對齊拉直)
+        if (item.size >= 3) {
+          if (alignedColEdges.has(c0)) score += 18;
+          if (alignedColEdges.has(c0 + cols)) score += 18;
+          if (alignedRowEdges.has(r0)) score += 18;
+          if (alignedRowEdges.has(r0 + rows)) score += 18;
+        }
+
+        // 6. Edge-hugging & small-booth tight back-to-back grouping
         let touches = 0;
+        let smallNeighborTouches = 0;
         const isIso = item.size >= 3;
-        for (let c = c0; c < c0 + cols; c++) {
-          if (r0 === 0 || !strictGrid[r0 - 1][c] || (!isIso && occupied[r0 - 1][c])) touches++;
-          if (r0 + rows >= maxRows || !strictGrid[r0 + rows][c] || (!isIso && occupied[r0 + rows][c])) touches++;
+        for (let c = c0; c <= c1; c++) {
+          if (r0 === 0 || !strictGrid[r0 - 1][c]) touches++;
+          else if (!isIso && occupied[r0 - 1][c]) smallNeighborTouches++;
+          if (r1 + 1 >= maxRows || !strictGrid[r1 + 1][c]) touches++;
+          else if (!isIso && occupied[r1 + 1][c]) smallNeighborTouches++;
         }
-        for (let r = r0; r < r0 + rows; r++) {
-          if (c0 === 0 || !strictGrid[r][c0 - 1] || (!isIso && occupied[r][c0 - 1])) touches++;
-          if (c0 + cols >= maxCols || !strictGrid[r][c0 + cols] || (!isIso && occupied[r][c0 + cols])) touches++;
+        for (let r = r0; r <= r1; r++) {
+          if (c0 === 0 || !strictGrid[r][c0 - 1]) touches++;
+          else if (!isIso && occupied[r][c0 - 1]) smallNeighborTouches++;
+          if (c1 + 1 >= maxCols || !strictGrid[r][c1 + 1]) touches++;
+          else if (!isIso && occupied[r][c1 + 1]) smallNeighborTouches++;
         }
-        score += touches * 4.5;
+        score += touches * 4.5 + smallNeighborTouches * 24;
 
-        // Zone preference (Q north vs P south)
+        // 7. Zone preference (Q north vs P south)
         const cellZone = mask[r0]?.[c0] || '';
         if (zonePref === 'q-first') {
           if (cellZone === 'Q' || r0 < 19) score += 85;
@@ -4445,7 +4540,7 @@
           if (cellZone === 'P' || r0 >= 19) score += 85;
         }
 
-        // Domain clustering proximity
+        // 8. Domain & AI subcat clustering proximity
         const centerC = c0 + cols / 2;
         const centerR = r0 + rows / 2;
         if (strategy === 'domain') {
@@ -4454,9 +4549,17 @@
             ? { c: domStat.sumC / domStat.count, r: domStat.sumR / domStat.count }
             : (domainAnchors[item.domain] || { c: 19, r: 19 });
           const dist = Math.abs(centerC - anchor.c) + Math.abs(centerR - anchor.r) * 1.15;
-          score -= dist * 3.2;
+          score -= dist * 3.0;
+
+          if (item.domain === 'ai' && item.subcat) {
+            const subStat = subcatCentroids[`ai:${item.subcat}`];
+            if (subStat && subStat.count > 0) {
+              const sDist = Math.abs(centerC - subStat.sumC / subStat.count) + Math.abs(centerR - subStat.sumR / subStat.count);
+              score -= sDist * 2.5;
+            }
+          }
         } else {
-          score -= (r0 * 0.35 + c0 * 0.15);
+          score -= (r0 * 0.35 + (40 - c0) * 0.25);
         }
 
         return score;
@@ -4525,12 +4628,20 @@
           x = cfg.originX + spot.c * cfg.cellW;
           y = cfg.originY + spot.r * cfg.cellH;
           markCellsPlaced(spot.c, spot.r, cols, rows, item.size);
+          recordEdgeAlignment(spot.c, spot.r, cols, rows, item.size);
           if (usedStrict) strictCount++; else flexCount++;
 
           if (!domainCentroids[item.domain]) domainCentroids[item.domain] = { sumC: 0, sumR: 0, count: 0 };
           domainCentroids[item.domain].sumC += spot.c + cols / 2;
           domainCentroids[item.domain].sumR += spot.r + rows / 2;
           domainCentroids[item.domain].count += 1;
+          if (item.domain === 'ai' && item.subcat) {
+            const sk = `ai:${item.subcat}`;
+            if (!subcatCentroids[sk]) subcatCentroids[sk] = { sumC: 0, sumR: 0, count: 0 };
+            subcatCentroids[sk].sumC += spot.c + cols / 2;
+            subcatCentroids[sk].sumR += spot.r + rows / 2;
+            subcatCentroids[sk].count += 1;
+          }
         } else {
           // Spread unplaced overflow neatly along west margin outside main aisles
           const oc = (overflowCount * 2) % Math.max(1, maxCols - cols);
