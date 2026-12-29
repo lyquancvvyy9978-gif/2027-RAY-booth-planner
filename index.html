@@ -1924,7 +1924,7 @@
       <div class="modal-header">
         <div>
           <div id="auto-layout-title" class="modal-title">✨ 依底圖形狀自動排列攤位</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">1~4 攤位可相鄰或獨立；6 攤位以上嚴格不相鄰（四周留走道），並依 19 種指定級距長寬自動排位</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">1~2 攤位可相鄰或獨立；3 攤位以上（含 3~4 攤與 6 攤以上）嚴格不相鄰（四周留走道），依 19 種指定級距排位</div>
         </div>
         <button class="icon-btn" onclick="closeAutoLayoutModal()" title="關閉">✕</button>
       </div>
@@ -2120,9 +2120,9 @@
       { size: 6,  shapes: [[2, 3], [3, 2]] },
       { size: 8,  shapes: [[4, 2], [2, 4]] },
       { size: 9,  shapes: [[3, 3]] },
-      { size: 12, shapes: [[6, 2], [2, 6], [4, 3], [3, 4]] },
+      { size: 12, shapes: [[4, 3], [3, 4], [6, 2], [2, 6]] },
       { size: 15, shapes: [[5, 3], [3, 5]] },
-      { size: 16, shapes: [[8, 2], [2, 8], [4, 4]] },
+      { size: 16, shapes: [[4, 4], [8, 2], [2, 8]] },
       { size: 20, shapes: [[5, 4], [4, 5], [10, 2]] },
       { size: 24, shapes: [[6, 4], [4, 6], [8, 3], [3, 8]] },
       { size: 25, shapes: [[5, 5]] },
@@ -2136,8 +2136,8 @@
     const TIER_MAP = Object.fromEntries(TIERS.map(t => [t.size, t]));
 
     // Strict auto-layout shape rules:
-    // 1~4 攤位：可相鄰、也可不相鄰
-    // 6 攤位以上：不可相鄰（四周保留走道間隔）
+    // 1~2 攤位：可相鄰、也可不相鄰
+    // 3 攤位以上（含 3~4 攤與 6 攤以上）：不可相鄰（四周保留走道間隔）
     const AUTO_LAYOUT_TIER_SHAPES = {
       1:  [[1, 1]],
       2:  [[1, 2]],
@@ -2146,9 +2146,9 @@
       6:  [[2, 3], [3, 2]],
       8:  [[4, 2]],
       9:  [[3, 3]],
-      12: [[6, 2]],
+      12: [[4, 3]],
       15: [[5, 3]],
-      16: [[8, 2]],
+      16: [[4, 4]],
       20: [[5, 4]],
       24: [[6, 4]],
       25: [[5, 5]],
@@ -4267,7 +4267,7 @@
       const { cfg, maxCols, maxRows, mask, islandMap, strictGrid, flexGrid, mainAisleAdj } = ctx;
 
       const occupied = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
-      // 6 攤位以上不可相鄰：記錄所有已放置 6+ 攤位四周 1 格（3m 走道）禁靠區
+      // 3 攤位以上（含 3~4 攤與 6 攤以上）不可相鄰：記錄其四周 1 格（3m 走道）禁靠區
       const isolatedHalo4 = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
       const isolatedHalo8 = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
 
@@ -4279,7 +4279,7 @@
             occupied[r][c] = true;
           }
         }
-        if (size >= 6) {
+        if (size >= 3) {
           // 8-connected 1-cell ring (full 3m walkway around island)
           for (let r = Math.max(0, r0 - 1); r < Math.min(maxRows, r0 + rows + 1); r++) {
             for (let c = Math.max(0, c0 - 1); c < Math.min(maxCols, c0 + cols + 1); c++) {
@@ -4341,7 +4341,7 @@
             if (!allowGrid[r][c] || occupied[r][c] || haloGrid[r][c]) return false;
           }
         }
-        // 6 攤位以上：不可與任何已放置攤位（含 1~4 攤位與 6+ 攤位）相鄰
+        // 3 攤位以上（含 3~4 攤與 6 攤以上）：不可與任何已放置攤位相鄰
         if (isIsolated) {
           if (requireFullRing) {
             for (let r = Math.max(0, r0 - 1); r < Math.min(maxRows, r0 + rows + 1); r++) {
@@ -4395,9 +4395,8 @@
         score += frontage * (item.size >= 6 ? 8 : 3.5);
 
         // Edge-hugging & compactness bonus
-        // For 6+ booths, hugging hall/main-aisle boundaries or leaving an exact 1-cell walkway next to other booths keeps aisles crisp
         let touches = 0;
-        const isIso = item.size >= 6;
+        const isIso = item.size >= 3;
         for (let c = c0; c < c0 + cols; c++) {
           if (r0 === 0 || !strictGrid[r0 - 1][c] || (!isIso && occupied[r0 - 1][c])) touches++;
           if (r0 + rows >= maxRows || !strictGrid[r0 + rows][c] || (!isIso && occupied[r0 + rows][c])) touches++;
@@ -4434,8 +4433,8 @@
       };
 
       const findBestSpot = (shapes, item, allowGrid, isStrictPass) => {
-        const isIsolated = item.size >= 6;
-        // First pass: full 8-connected 1-cell ring around 6+ booths (clean 3m aisles including corners)
+        const isIsolated = item.size >= 3;
+        // First pass: full 8-connected 1-cell ring around 3+ booths (clean 3m aisles including corners)
         // Fallback pass: strict 4-connected border (still zero shared edges / strictly non-adjacent)
         const ringModes = isIsolated ? [true, false] : [false];
         for (const requireFullRing of ringModes) {
