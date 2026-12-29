@@ -1858,11 +1858,11 @@
       <div class="modal-body">
         <div class="mapping-grid">
           <div>
-            <label class="field-label" for="map-col-size">攤位數 欄位 *</label>
+            <label class="field-label" for="map-col-size">申請攤位數 欄位 *</label>
             <select id="map-col-size" class="select-field" style="height:30px;font-size:12px;" onchange="rebuildCSVPreview()"></select>
           </div>
           <div>
-            <label class="field-label" for="map-col-1f">一樓展區 欄位</label>
+            <label class="field-label" for="map-col-1f">1F展區 欄位</label>
             <select id="map-col-1f" class="select-field" style="height:30px;font-size:12px;" onchange="rebuildCSVPreview()"></select>
           </div>
           <div>
@@ -1870,7 +1870,7 @@
             <select id="map-col-4f" class="select-field" style="height:30px;font-size:12px;" onchange="rebuildCSVPreview()"></select>
           </div>
           <div>
-            <label class="field-label" for="map-col-label">廠商名稱（選填）</label>
+            <label class="field-label" for="map-col-label">公司/廠商名稱（選填）</label>
             <select id="map-col-label" class="select-field" style="height:30px;font-size:12px;" onchange="rebuildCSVPreview()"></select>
           </div>
           <div>
@@ -1880,7 +1880,8 @@
         </div>
 
         <div class="csv-options-row">
-          <label><input id="opt-include-no-floor" type="checkbox" checked onchange="rebuildCSVPreview()" /> 未填 1F/4F 展區者，預設排入目前樓層（不略過）</label>
+          <label><input id="opt-only-1f" type="checkbox" checked onchange="rebuildCSVPreview()" /> 僅匯入 1F 展區（自動略過純 4F 展區列）</label>
+          <label><input id="opt-include-no-floor" type="checkbox" checked onchange="rebuildCSVPreview()" /> 未填 1F/4F 展區者，預設排入 1F（不略過）</label>
           <label><input id="opt-default-size-1" type="checkbox" onchange="rebuildCSVPreview()" /> 攤位數空白或非數字者，預設為 1 格</label>
           <label><input id="opt-show-skipped" type="checkbox" checked onchange="rebuildCSVPreview()" /> 顯示略過列與原因</label>
         </div>
@@ -3890,28 +3891,9 @@
       return v === '' || v === '-' || v === '—' || v === '－' || v === '無' || v === 'none' || v === 'n/a' || v === 'false';
     }
 
-    function parseDomainFromText(rawText, floorId = '1F') {
+    function parseDomainFromText(rawText) {
       const t = String(rawText || '').trim();
       const lower = t.toLowerCase();
-
-      if (floorId === '4F') {
-        if (t.includes('淨零') || t.includes('永續') || t.includes('綠能') || t.includes('能源') || t.includes('減碳') || lower.includes('esg') || lower.includes('net zero')) {
-          return { domain: 'netzero', subcat: '', matched: true };
-        }
-        if (t.includes('韌性') || t.includes('防災') || t.includes('防救災') || t.includes('安全') || t.includes('治理') || lower.includes('resilien')) {
-          return { domain: 'resilient', subcat: '', matched: true };
-        }
-        if (t.includes('新創') || t.includes('創業') || lower.includes('ssp') || lower.includes('startup')) {
-          return { domain: 'startup', subcat: '', matched: true };
-        }
-        if (t.includes('特色') || t.includes('主題') || t.includes('國際') || t.includes('願景') || t.includes('機器人') || lower.includes('robotics') || lower.includes('vision') || lower.includes('ai')) {
-          return { domain: 'featured', subcat: '', matched: true };
-        }
-        if (t.includes('舞台') || t.includes('會議') || t.includes('設施') || t.includes('公共') || t.includes('媒合') || t.includes('貴賓') || t.includes('奉茶')) {
-          return { domain: 'facility', subcat: '', matched: true };
-        }
-        return { domain: 'netzero', subcat: '', matched: false };
-      }
 
       // 1F: AI應用 + 6 sub-categories
       const subcatMatchers = [
@@ -3927,19 +3909,19 @@
           return { domain: 'ai', subcat: m.sub, matched: true };
         }
       }
-      if (lower.includes('ai') || t.includes('人工智慧') || t.includes('物聯網')) {
+      if (lower.includes('ai') || t.includes('人工智慧') || t.includes('物聯網') || t.includes('機器人') || lower.includes('robotics')) {
         return { domain: 'ai', subcat: '交通', matched: true };
       }
-      if (t.includes('安全') || t.includes('防救災') || t.includes('防災') || t.includes('救災') || t.includes('安防') || t.includes('消防') || t.includes('治安')) {
+      if (t.includes('安全') || t.includes('防救災') || t.includes('防災') || t.includes('救災') || t.includes('安防') || t.includes('消防') || t.includes('治安') || t.includes('韌性') || lower.includes('resilien')) {
         return { domain: 'safe', subcat: '', matched: true };
       }
-      if (t.includes('能源') || t.includes('淨零') || t.includes('綠能') || t.includes('儲能') || t.includes('永續') || t.includes('轉型') || t.includes('減碳') || lower.includes('vpp') || lower.includes('esg')) {
+      if (t.includes('能源') || t.includes('淨零') || t.includes('綠能') || t.includes('儲能') || t.includes('永續') || t.includes('轉型') || t.includes('減碳') || lower.includes('vpp') || lower.includes('esg') || lower.includes('net zero')) {
         return { domain: 'energy', subcat: '', matched: true };
       }
       if (t.includes('治理') || t.includes('縣市') || t.includes('政府') || t.includes('市政') || t.includes('城市')) {
         return { domain: 'gov', subcat: '', matched: true };
       }
-      if (t.includes('舞台') || t.includes('會議') || t.includes('新創') || t.includes('設施') || t.includes('公共') || t.includes('媒合') || lower.includes('ssp')) {
+      if (t.includes('舞台') || t.includes('會議') || t.includes('新創') || t.includes('設施') || t.includes('公共') || t.includes('媒合') || t.includes('特色') || t.includes('貴賓') || lower.includes('ssp') || lower.includes('startup')) {
         return { domain: 'facility', subcat: '', matched: true };
       }
       return { domain: 'gov', subcat: '', matched: false };
@@ -3996,11 +3978,11 @@
       selLabel.innerHTML = opts;
       selDom.innerHTML = opts;
 
-      // Auto-detect columns matching user's exact fields: 攤位數、4F展區、一樓展區 (+ optional 廠商名稱 & 領域)
-      const idxSize = detectColumnIndex(headers, [/^攤位數$/, /攤位數/, /格數/, /攤位/, /size/i, /booth/i]);
-      const idx1F = detectColumnIndex(headers, [/^一樓展區$/, /一樓展區/, /1F展區/i, /一樓/, /1F/i]);
+      // Auto-detect columns matching user's exact fields: 公司名稱(中)、4F展區、1F展區、申請攤位數
+      const idxSize = detectColumnIndex(headers, [/^申請攤位數$/, /^攤位數$/, /攤位數/, /格數/, /攤位/, /size/i, /booth/i]);
+      const idx1F = detectColumnIndex(headers, [/^1F展區$/i, /^一樓展區$/, /1F展區/i, /一樓展區/, /一樓/, /1F/i]);
       const idx4F = detectColumnIndex(headers, [/^4F展區$/i, /4F展區/i, /四樓展區/, /4F/i, /四樓/]);
-      const idxLabel = detectColumnIndex(headers, [/廠商/, /公司/, /參展/, /單位/, /名稱/, /標註/, /name/i, /label/i]);
+      const idxLabel = detectColumnIndex(headers, [/^公司名稱\(中\)$/, /公司名稱/, /廠商/, /公司/, /參展/, /單位/, /名稱/, /標註/, /name/i, /label/i]);
       const idxDom = detectColumnIndex(headers, [/領域/, /類別/, /主題/, /產業/, /分類/, /domain/i]);
 
       selSize.value = String(idxSize);
@@ -4024,6 +4006,7 @@
       const idxLabel = Number(document.getElementById('map-col-label').value);
       const idxDom = Number(document.getElementById('map-col-domain').value);
 
+      const only1F = document.getElementById('opt-only-1f')?.checked ?? true;
       const includeNoFloor = document.getElementById('opt-include-no-floor').checked;
       const defaultSize1 = document.getElementById('opt-default-size-1').checked;
       const showSkipped = document.getElementById('opt-show-skipped').checked;
@@ -4031,11 +4014,11 @@
       const items = [];
       const skippedRows = [];
 
-      const resolveDomain = (zoneText, fallbackDomText, floorId) => {
-        const p1 = parseDomainFromText(zoneText, floorId);
+      const resolveDomain = (zoneText, fallbackDomText) => {
+        const p1 = parseDomainFromText(zoneText);
         if (p1.matched) return p1;
         if (fallbackDomText) {
-          const p2 = parseDomainFromText(fallbackDomText, floorId);
+          const p2 = parseDomainFromText(fallbackDomText);
           if (p2.matched) return p2;
         }
         return p1;
@@ -4071,62 +4054,62 @@
         const has4F = !isBlankZoneValue(val4F);
 
         if (has1F) {
-          const parsed = resolveDomain(val1F, domFallback, '1F');
+          const parsed = resolveDomain(val1F, domFallback);
           items.push({
             rowNum: rIdx + 2,
             floor: '1F',
             size,
             label,
-            rawZone: val1F + (domFallback && !parseDomainFromText(val1F, '1F').matched ? ` (${domFallback})` : ''),
-            domain: parsed.domain,
+            rawZone: val1F + (domFallback && !parseDomainFromText(val1F).matched ? ` (${domFallback})` : ''),
+            domain: DOMAIN_MAP[parsed.domain] ? parsed.domain : 'gov',
             subcat: parsed.subcat
           });
         }
-        if (has4F) {
-          const parsed = resolveDomain(val4F, domFallback, '4F');
-          items.push({
-            rowNum: rIdx + 2,
-            floor: '4F',
-            size,
-            label,
-            rawZone: val4F + (domFallback && !parseDomainFromText(val4F, '4F').matched ? ` (${domFallback})` : ''),
-            domain: parsed.domain,
-            subcat: parsed.subcat
-          });
+        if (has4F && !has1F) {
+          if (only1F) {
+            skippedRows.push({ rowNum: rIdx + 2, label, rawSize: String(size), rawZone: val4F, reason: '純 4F 展區（已勾選僅匯入 1F）' });
+          } else {
+            const parsed = resolveDomain(val4F, domFallback);
+            items.push({
+              rowNum: rIdx + 2,
+              floor: '1F',
+              size,
+              label,
+              rawZone: `${val4F}（4F→轉入1F）`,
+              domain: DOMAIN_MAP[parsed.domain] ? parsed.domain : 'gov',
+              subcat: parsed.subcat
+            });
+          }
         }
         if (!has1F && !has4F) {
           if (includeNoFloor) {
-            const parsed = resolveDomain(domFallback, '', state.currentFloor);
+            const parsed = resolveDomain(domFallback, '');
             items.push({
               rowNum: rIdx + 2,
-              floor: state.currentFloor,
+              floor: '1F',
               size,
               label,
-              rawZone: domFallback ? `${domFallback}（未填樓層→${state.currentFloor}）` : `未填展區→${state.currentFloor}`,
-              domain: parsed.domain,
+              rawZone: domFallback ? `${domFallback}（未填樓層→1F）` : '未填展區→1F',
+              domain: DOMAIN_MAP[parsed.domain] ? parsed.domain : 'gov',
               subcat: parsed.subcat
             });
           } else {
-            skippedRows.push({ rowNum: rIdx + 2, label, rawSize: String(size), rawZone: '(一樓與4F展區皆空)', reason: '未填寫一樓或4F展區' });
+            skippedRows.push({ rowNum: rIdx + 2, label, rawSize: String(size), rawZone: '(1F與4F展區皆空)', reason: '未填寫 1F 或 4F 展區' });
           }
         }
       });
 
       csvImportState.parsedItems = items;
 
-      const f1Items = items.filter(i => i.floor === '1F');
-      const f4Items = items.filter(i => i.floor === '4F');
-      const f1Booths = f1Items.reduce((s, i) => s + i.size, 0);
-      const f4Booths = f4Items.reduce((s, i) => s + i.size, 0);
+      const totalBooths = items.reduce((s, i) => s + i.size, 0);
 
       document.getElementById('csv-summary-bar').innerHTML = `
         <div>
-          原始 <strong>${csvImportState.rows.length}</strong> 列 → 可匯入 <strong>${items.length}</strong> 筆（共 <strong>${f1Booths + f4Booths}</strong> 格）
+          原始 <strong>${csvImportState.rows.length}</strong> 列 → 可匯入 <strong>${items.length}</strong> 筆（共 <strong>${totalBooths}</strong> 格）
           ${skippedRows.length > 0 ? `<span style="color:#b45309;font-weight:600;font-size:12px;"> · 略過 ${skippedRows.length} 列</span>` : `<span style="color:#059669;font-weight:600;font-size:12px;"> · 全部列皆可匯入</span>`}
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <span class="floor-tag f1">1F：${f1Items.length} 筆 / ${f1Booths} 格</span>
-          <span class="floor-tag f4">4F：${f4Items.length} 筆 / ${f4Booths} 格</span>
+          <span class="floor-tag f1">1F 排位：${items.length} 筆 / ${totalBooths} 格</span>
         </div>
       `;
 
@@ -4135,11 +4118,11 @@
         tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">未偵測到有效攤位資料，請確認上方欄位對應是否正確。</td></tr>`;
       } else {
         let html = items.map((item, i) => {
-          const dom = DOMAIN_MAP[item.domain];
+          const dom = DOMAIN_MAP[item.domain] || DOMAIN_MAP.gov;
           return `
             <tr>
               <td style="color:var(--text-muted);">${i + 1}</td>
-              <td><span class="floor-tag ${item.floor === '1F' ? 'f1' : 'f4'}">${item.floor}</span></td>
+              <td><span class="floor-tag f1">${item.floor}</span></td>
               <td style="font-weight:600;">${escapeHtml(item.label || '—')}</td>
               <td style="font-weight:700;font-variant-numeric:tabular-nums;">${item.size} 格</td>
               <td style="color:var(--text-secondary);">${escapeHtml(item.rawZone)}</td>
