@@ -1604,7 +1604,7 @@
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
         <div class="floor-status-pill" style="padding:3px 8px;font-size:12px;" title="台北南港展覽館 2 館 1F P/Q 區">
           <span>1F</span>
-          <span id="badge-1f" class="floor-badge">0 / 950 格</span>
+          <span id="badge-1f" class="floor-badge">0 / 1188 格</span>
         </div>
         <button class="btn-auto-layout" style="padding:0 10px;font-size:12px;" title="依據底圖形狀與走道自動排列攤位" onclick="openAutoLayoutModal()">✨ 依底圖自動排位</button>
         <button id="btn-shape-mask" class="icon-btn" title="顯示/隱藏底圖可用形狀區塊遮罩" onclick="toggleShapeMask()">▦ 底圖形狀</button>
@@ -1933,7 +1933,7 @@
         <div class="auto-stats-strip">
           <div class="auto-stat-box">
             <div class="auto-stat-label">底圖可用格數</div>
-            <div id="auto-stat-capacity" class="auto-stat-val">950 格</div>
+            <div id="auto-stat-capacity" class="auto-stat-val">1188 格</div>
           </div>
           <div class="auto-stat-box">
             <div class="auto-stat-label">待排定攤位</div>
@@ -1960,14 +1960,14 @@
               <input type="radio" name="auto-fit-mode" value="hybrid" checked onchange="syncAutoRadioStyles()" />
               <div>
                 <div class="auto-radio-title">智慧貼合底圖區塊（推薦）</div>
-                <div class="auto-radio-desc">一般攤位嚴格貼合底圖藍色 (Q區) / 黃色 (P區) 區塊（含已開放規劃之 Q200~Q400、P200~P400 走道），並自動轉換長寬外型；超大型專館才自動跨其他 3m 支走道，全程嚴格避開 6.1m 主走道與邊界缺角。</div>
+                <div class="auto-radio-desc">貼合底圖 Q 區 / P 區連貫區塊（含已開放規劃之 Q200~Q400、Q600~Q900、Q1100~Q1300 及 P 區對應走道），自動調整長寬外型，全程嚴格避開 6.1m 主走道、Q100/P100 與邊界缺角。</div>
               </div>
             </label>
             <label class="auto-radio-card">
               <input type="radio" name="auto-fit-mode" value="strict" onchange="syncAutoRadioStyles()" />
               <div>
-                <div class="auto-radio-title">嚴格底圖格位模式（含 Q200~Q400 / P200~P400 可規劃走道）</div>
-                <div class="auto-radio-desc">僅排入底圖標準 Q/P 格位與已開放的 Q200/Q300/Q400、P200/P300/P400 走道（共 950 格），其餘 3m 支走道與 6.1m 主走道完整保留。</div>
+                <div class="auto-radio-title">嚴格底圖格位模式（共 1,188 格）</div>
+                <div class="auto-radio-desc">僅排入底圖標準 Q/P 格位與已開放的 10 條 3m 走道（Q/P 200~400、600~900、1100~1300），保留 Q100/P100 與四條 6.1m 主走道。</div>
               </div>
             </label>
             <label class="auto-radio-card">
@@ -2021,49 +2021,50 @@
     // 1. FLOOR PLAN DATA & CALIBRATED 3m x 3m GRID PARAMETERS
     // =========================================================
     // Verified 40x38 base-map shape mask from 南港展覽館2館1F_攤位圖_20250529.pdf
-    // Q = Q區可規劃格位 (475, 含 Q200/Q300/Q400 走道), P = P區可規劃格位 (475, 含 P200/P300/P400 走道)
-    // M = 6.1m主走道 (禁排), . = 3m保留支走道或邊界缺角
-    const PLANABLE_AISLE_COLS = [29, 32, 35]; // Q400/P400 (29), Q300/P300 (32), Q200/P200 (35)
+    // Q = Q區可規劃格位 (594, 含 Q200~Q400 / Q600~Q900 / Q1100~Q1300 走道)
+    // P = P區可規劃格位 (594, 含 P200~P400 / P600~P900 / P1100~P1300 走道)
+    // M = 6.1m主走道 (禁排), . = Q100/P100 保留走道或邊界缺角
+    const PLANABLE_AISLE_COLS = [2, 5, 8, 14, 17, 20, 23, 29, 32, 35];
 
     const DEFAULT_1F_SHAPE_MASK = [
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ..',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ..',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'QQQQQQQQQQMMQQQQQQQQQQQQQQMMQQQQQQQQQQ.Q',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP..'
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP.P',
+      'PPPPPPPPPPMMPPPPPPPPPPPPPPMMPPPPPPPPPP..'
     ];
 
     const FLOORS = {
