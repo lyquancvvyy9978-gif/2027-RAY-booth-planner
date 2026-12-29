@@ -1924,7 +1924,7 @@
       <div class="modal-header">
         <div>
           <div id="auto-layout-title" class="modal-title">✨ 依底圖形狀自動排列攤位</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">1~2 攤位可相鄰或獨立；3 攤位以上（含 3~4 攤與 6 攤以上）嚴格不相鄰（四周留走道），依 19 種指定級距排位</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">1~3 攤位可相鄰組合，達 4 攤以上即不再與其他攤位相鄰；單一 4 攤以上嚴格不相鄰（四周留走道）</div>
         </div>
         <button class="icon-btn" onclick="closeAutoLayoutModal()" title="關閉">✕</button>
       </div>
@@ -4282,34 +4282,72 @@
       const { cfg, maxCols, maxRows, mask, islandMap, strictGrid, flexGrid, mainAisleAdj } = ctx;
 
       const occupied = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
-      // 3 攤位以上（含 3~4 攤與 6 攤以上）不可相鄰：記錄其四周 1 格（3m 走道）禁靠區
+      // 單一 4 攤以上，或 1~3 攤位組合成 4 攤以上 -> 立即封閉，四周 1 格（3m 走道）不可再與其他攤位相鄰
       const isolatedHalo4 = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
       const isolatedHalo8 = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
+      const cellClusterId = Array.from({ length: maxRows }, () => Array(maxCols).fill(-1));
+      const clusterSize = new Map();  // clusterId -> total booth units
+      const clusterCells = new Map(); // clusterId -> array of [r, c]
+      let nextClusterId = 1;
 
-      const markCellsPlaced = (c0, r0, cols, rows, size) => {
-        const rEnd = Math.min(maxRows, r0 + rows);
-        const cEnd = Math.min(maxCols, c0 + cols);
-        for (let r = Math.max(0, r0); r < rEnd; r++) {
-          for (let c = Math.max(0, c0); c < cEnd; c++) {
-            occupied[r][c] = true;
-          }
-        }
-        if (size >= 3) {
-          // 8-connected 1-cell ring (full 3m walkway around island)
-          for (let r = Math.max(0, r0 - 1); r < Math.min(maxRows, r0 + rows + 1); r++) {
-            for (let c = Math.max(0, c0 - 1); c < Math.min(maxCols, c0 + cols + 1); c++) {
-              isolatedHalo8[r][c] = true;
+      const sealClusterCells = (cells) => {
+        const dirs4 = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (const [r, c] of cells) {
+          for (const [dr, dc] of dirs4) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < maxRows && nc >= 0 && nc < maxCols) {
+              isolatedHalo4[nr][nc] = true;
             }
           }
-          // 4-connected 1-cell border (no shared edges)
-          for (let c = Math.max(0, c0); c < cEnd; c++) {
-            if (r0 - 1 >= 0) isolatedHalo4[r0 - 1][c] = true;
-            if (r0 + rows < maxRows) isolatedHalo4[r0 + rows][c] = true;
+          for (let nr = Math.max(0, r - 1); nr <= Math.min(maxRows - 1, r + 1); nr++) {
+            for (let nc = Math.max(0, c - 1); nc <= Math.min(maxCols - 1, c + 1); nc++) {
+              isolatedHalo8[nr][nc] = true;
+            }
           }
-          for (let r = Math.max(0, r0); r < rEnd; r++) {
-            if (c0 - 1 >= 0) isolatedHalo4[r][c0 - 1] = true;
-            if (c0 + cols < maxCols) isolatedHalo4[r][c0 + cols] = true;
+        }
+      };
+
+      const markCellsPlaced = (c0, r0, cols, rows, size) => {
+        const rStart = Math.max(0, r0), rEnd = Math.min(maxRows, r0 + rows);
+        const cStart = Math.max(0, c0), cEnd = Math.min(maxCols, c0 + cols);
+        const newCells = [];
+        const adjClusterIds = new Set();
+        const dirs4 = [[1,0],[-1,0],[0,1],[0,-1]];
+
+        for (let r = rStart; r < rEnd; r++) {
+          for (let c = cStart; c < cEnd; c++) {
+            occupied[r][c] = true;
+            newCells.push([r, c]);
+            for (const [dr, dc] of dirs4) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < maxRows && nc >= 0 && nc < maxCols) {
+                const nid = cellClusterId[nr][nc];
+                if (nid !== -1) adjClusterIds.add(nid);
+              }
+            }
           }
+        }
+
+        // Merge with any adjacent existing clusters (e.g., 1~3 booths combining)
+        const cid = nextClusterId++;
+        let totalUnits = size;
+        let mergedCells = newCells;
+        adjClusterIds.forEach(oldId => {
+          totalUnits += (clusterSize.get(oldId) || 0);
+          const oldCells = clusterCells.get(oldId) || [];
+          mergedCells = mergedCells.concat(oldCells);
+          clusterSize.delete(oldId);
+          clusterCells.delete(oldId);
+        });
+        for (const [r, c] of mergedCells) {
+          cellClusterId[r][c] = cid;
+        }
+        clusterSize.set(cid, totalUnits);
+        clusterCells.set(cid, mergedCells);
+
+        // Once this booth or combined 1~3 cluster reaches >= 4 booths, seal it completely!
+        if (totalUnits >= 4) {
+          sealClusterCells(mergedCells);
         }
       };
 
@@ -4404,9 +4442,9 @@
 
       // Tiered Anchor-First sorting:
       // 1) Flagship anchors (>=20) claim 6.1m main-aisle crossroads first
-      // 2) Medium islands (3..19) fill secondary prime zones cleanly
-      // 3) Small booths (1..2) pack east wall (col 39), north wall (row 0), and infill gaps last
-      const sizeTierRank = (sz) => (sz >= 20 ? 0 : sz >= 3 ? 1 : 2);
+      // 2) Medium isolated islands (4..19) fill secondary prime zones cleanly
+      // 3) Small combinable booths (1..3) pack east wall, north wall, and infill gaps (sealing at >=4)
+      const sizeTierRank = (sz) => (sz >= 20 ? 0 : sz >= 4 ? 1 : 2);
       const sorted = itemsToPlace.slice().sort((a, b) => {
         // Always secure compact 'safe' south strip first so AI/Gov don't crowd it
         if (a.domain === 'safe' && b.domain !== 'safe') return -1;
@@ -4427,7 +4465,7 @@
             if (!allowGrid[r][c] || occupied[r][c] || haloGrid[r][c]) return false;
           }
         }
-        // 3 攤位以上（含 3~4 攤與 6 攤以上）：不可與任何已放置攤位相鄰
+        // 單一 4 攤以上：不可與任何已放置攤位相鄰（1~3 攤位則由 isolatedHalo4 擋住已達 4 攤以上之封閉群組）
         if (isIsolated) {
           if (requireFullRing) {
             for (let r = Math.max(0, r0 - 1); r < Math.min(maxRows, r0 + rows + 1); r++) {
@@ -4500,31 +4538,31 @@
           score += frontage * 15;
           if (flushMainRow) score += 65;
           if (flushMainCol) score += 50;
-        } else if (item.size >= 3) {
+        } else if (item.size >= 4) {
           if (hasCorner) score += 45;
           score += frontage * (item.size >= 6 ? 8 : 4);
           if (flushMainRow) score += 35;
           if (flushMainCol) score += 25;
         } else {
-          // 4. Small booths (1~2): prefer east wall (col 39), north wall (row 0), and mid-hall infill
+          // 4. Small booths (1~3): prefer east wall (col 39), north wall (row 0), and mid-hall infill
           if (c0 === 39) score += 135; // 最東側靠牆單排 (Q100/P100 以東)
           else if (r0 === 0) score += 80; // 最北側靠牆頂列
           else if (r0 >= 13 && r1 <= 24) score += 45; // 中段大館間夾層
-          if (hasCorner) score -= 70; // 避免 1~2 格佔掉黃金主走道轉角
+          if (hasCorner) score -= 70; // 避免 1~3 格佔掉黃金主走道轉角
         }
 
         // 5. Corridor-straightening edge alignment (走道對齊拉直)
-        if (item.size >= 3) {
+        if (item.size >= 4) {
           if (alignedColEdges.has(c0)) score += 18;
           if (alignedColEdges.has(c0 + cols)) score += 18;
           if (alignedRowEdges.has(r0)) score += 18;
           if (alignedRowEdges.has(r0 + rows)) score += 18;
         }
 
-        // 6. Edge-hugging & small-booth tight back-to-back grouping
+        // 6. Edge-hugging & small-booth tight grouping (up to cluster seal at >=4)
         let touches = 0;
         let smallNeighborTouches = 0;
-        const isIso = item.size >= 3;
+        const isIso = item.size >= 4;
         for (let c = c0; c <= c1; c++) {
           if (r0 === 0 || !strictGrid[r0 - 1][c]) touches++;
           else if (!isIso && occupied[r0 - 1][c]) smallNeighborTouches++;
@@ -4573,7 +4611,7 @@
       };
 
       const findBestSpot = (shapes, item, allowGrid, isStrictPass) => {
-        const isIsolated = item.size >= 3;
+        const isIsolated = item.size >= 4;
         const ringModes = isIsolated ? [true, false] : [false];
         // Priority Pass 1: strictly inside the domain's designated priority zone (until exhausted)
         // Fallback Pass 2: anywhere else in the hall if the preferred zone is full
