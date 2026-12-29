@@ -2008,21 +2008,35 @@
           </div>
         </div>
 
-        <div class="auto-inline-grid auto-opt-group">
-          <div>
-            <label class="auto-opt-title" for="auto-strategy">2. 排列分群策略</label>
-            <select id="auto-strategy" class="select-field">
-              <option value="domain">依展出領域分區聚落（智慧治理/AI/安全/能源各自集中）</option>
-              <option value="size">大攤位優先緊密貼合（最大化區塊填滿率）</option>
-            </select>
+        <div class="auto-opt-group">
+          <span class="auto-opt-title">2. 排列分群策略</span>
+          <div class="auto-radio-grid" id="auto-strategy-group">
+            <label class="auto-radio-card compact selected">
+              <input type="radio" name="auto-strategy" value="domain" checked onchange="syncAutoRadioStyles();" />
+              <div class="auto-radio-title">依展出領域分區聚落（智慧治理/AI/安全/能源各自集中）</div>
+            </label>
+            <label class="auto-radio-card compact">
+              <input type="radio" name="auto-strategy" value="size" onchange="syncAutoRadioStyles();" />
+              <div class="auto-radio-title">大攤位優先緊密貼合（最大化區塊填滿率）</div>
+            </label>
           </div>
-          <div>
-            <label class="auto-opt-title" for="auto-zone-pref">3. 優先分區順序</label>
-            <select id="auto-zone-pref" class="select-field">
-              <option value="auto">Q/P 區智慧平衡（大攤位優先靠主走道）</option>
-              <option value="q-first">優先排入 Q 區（北側藍色展區）</option>
-              <option value="p-first">優先排入 P 區（南側黃色展區）</option>
-            </select>
+        </div>
+
+        <div class="auto-opt-group">
+          <span class="auto-opt-title">3. 優先分區順序</span>
+          <div class="auto-radio-grid" id="auto-zone-pref-group">
+            <label class="auto-radio-card compact selected">
+              <input type="radio" name="auto-zone-pref" value="auto" checked onchange="syncAutoRadioStyles();" />
+              <div class="auto-radio-title">Q/P 區智慧平衡（大攤位優先靠主走道）</div>
+            </label>
+            <label class="auto-radio-card compact">
+              <input type="radio" name="auto-zone-pref" value="q-first" onchange="syncAutoRadioStyles();" />
+              <div class="auto-radio-title">優先排入 Q 區（北側藍色展區）</div>
+            </label>
+            <label class="auto-radio-card compact">
+              <input type="radio" name="auto-zone-pref" value="p-first" onchange="syncAutoRadioStyles();" />
+              <div class="auto-radio-title">優先排入 P 區（南側黃色展區）</div>
+            </label>
           </div>
         </div>
 
@@ -4847,7 +4861,7 @@
 
     // Auto-Layout Modal UI Controllers
     function syncAutoRadioStyles() {
-      document.querySelectorAll('#auto-fit-mode-group .auto-radio-card').forEach(card => {
+      document.querySelectorAll('#auto-layout-modal .auto-radio-card').forEach(card => {
         const input = card.querySelector('input[type="radio"]');
         card.classList.toggle('selected', Boolean(input && input.checked));
       });
@@ -4905,8 +4919,8 @@
         showToast('目前尚無攤位可排位，請先新增攤位或匯入 CSV');
         return;
       }
-      const strategy = document.getElementById('auto-strategy')?.value || 'domain';
-      const zonePref = document.getElementById('auto-zone-pref')?.value || 'auto';
+      const strategy = document.querySelector('input[name="auto-strategy"]:checked')?.value || 'domain';
+      const zonePref = document.querySelector('input[name="auto-zone-pref"]:checked')?.value || 'auto';
       const keepLocked = document.getElementById('auto-keep-locked')?.checked ?? true;
       const showMask = document.getElementById('auto-show-mask')?.checked ?? true;
 
