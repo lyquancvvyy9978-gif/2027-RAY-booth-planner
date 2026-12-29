@@ -1604,7 +1604,7 @@
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
         <div class="floor-status-pill" style="padding:3px 8px;font-size:12px;" title="台北南港展覽館 2 館 1F P/Q 區">
           <span>1F</span>
-          <span id="badge-1f" class="floor-badge">0 / 848 格</span>
+          <span id="badge-1f" class="floor-badge">0 / 950 格</span>
         </div>
         <button class="btn-auto-layout" style="padding:0 10px;font-size:12px;" title="依據底圖形狀與走道自動排列攤位" onclick="openAutoLayoutModal()">✨ 依底圖自動排位</button>
         <button id="btn-shape-mask" class="icon-btn" title="顯示/隱藏底圖可用形狀區塊遮罩" onclick="toggleShapeMask()">▦ 底圖形狀</button>
@@ -1933,7 +1933,7 @@
         <div class="auto-stats-strip">
           <div class="auto-stat-box">
             <div class="auto-stat-label">底圖可用格數</div>
-            <div id="auto-stat-capacity" class="auto-stat-val">848 格</div>
+            <div id="auto-stat-capacity" class="auto-stat-val">950 格</div>
           </div>
           <div class="auto-stat-box">
             <div class="auto-stat-label">待排定攤位</div>
@@ -1960,14 +1960,14 @@
               <input type="radio" name="auto-fit-mode" value="hybrid" checked onchange="syncAutoRadioStyles()" />
               <div>
                 <div class="auto-radio-title">智慧貼合底圖區塊（推薦）</div>
-                <div class="auto-radio-desc">一般攤位嚴格貼合底圖藍色 (Q區) / 黃色 (P區) 島區並自動轉換長寬外型（如 2×6、2×4、1×4）；超過單島容量的大型主題館（如 24~42 格）才自動跨 3m 支走道合併，全程嚴格避開 6.1m 主走道與邊界缺角。</div>
+                <div class="auto-radio-desc">一般攤位嚴格貼合底圖藍色 (Q區) / 黃色 (P區) 區塊（含已開放規劃之 Q200~Q400、P200~P400 走道），並自動轉換長寬外型；超大型專館才自動跨其他 3m 支走道，全程嚴格避開 6.1m 主走道與邊界缺角。</div>
               </div>
             </label>
             <label class="auto-radio-card">
               <input type="radio" name="auto-fit-mode" value="strict" onchange="syncAutoRadioStyles()" />
               <div>
-                <div class="auto-radio-title">嚴格標準格位模式（完整保留所有 3m 支走道）</div>
-                <div class="auto-radio-desc">所有攤位僅排入底圖標準 Q/P 格位內，絕不跨越任何 3m 支走道或 6.1m 主走道（單一區塊上限 22 格）。</div>
+                <div class="auto-radio-title">嚴格底圖格位模式（含 Q200~Q400 / P200~P400 可規劃走道）</div>
+                <div class="auto-radio-desc">僅排入底圖標準 Q/P 格位與已開放的 Q200/Q300/Q400、P200/P300/P400 走道（共 950 格），其餘 3m 支走道與 6.1m 主走道完整保留。</div>
               </div>
             </label>
             <label class="auto-radio-card">
@@ -2021,46 +2021,49 @@
     // 1. FLOOR PLAN DATA & CALIBRATED 3m x 3m GRID PARAMETERS
     // =========================================================
     // Verified 40x38 base-map shape mask from 南港展覽館2館1F_攤位圖_20250529.pdf
-    // Q = Q區標準格位 (424), P = P區標準格位 (424), M = 6.1m主走道 (禁排), . = 3m支走道或邊界缺角
+    // Q = Q區可規劃格位 (475, 含 Q200/Q300/Q400 走道), P = P區可規劃格位 (475, 含 P200/P300/P400 走道)
+    // M = 6.1m主走道 (禁排), . = 3m保留支走道或邊界缺角
+    const PLANABLE_AISLE_COLS = [29, 32, 35]; // Q400/P400 (29), Q300/P300 (32), Q200/P200 (35)
+
     const DEFAULT_1F_SHAPE_MASK = [
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ..',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ..',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQ.QQ.QQ.QQ.Q',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'QQ.QQ.QQ.QMMQQ.QQ.QQ.QQ.QQMMQQQQQQQQQQ.Q',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
       'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP.P',
-      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMP.PP.PP.PP..'
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP.P',
+      'PP.PP.PP.PMMPP.PP.PP.PP.PPMMPPPPPPPPPP..'
     ];
 
     const FLOORS = {
@@ -2415,6 +2418,10 @@
           if (qHits / totalPx > 0.14) { rowStr += 'Q'; detectedCount++; }
           else if (pHits / totalPx > 0.14) { rowStr += 'P'; detectedCount++; }
           else if (mHits / totalPx > 0.30) { rowStr += 'M'; }
+          else if (cfg.id === '1F' && PLANABLE_AISLE_COLS.includes(c) && r !== 6 && r !== 7 && r !== 30 && r !== 31) {
+            rowStr += (r < 19 ? 'Q' : 'P');
+            detectedCount++;
+          }
           else if (colorHits / totalPx > 0.20) { rowStr += 'C'; detectedCount++; }
           else { rowStr += '.'; }
         }
@@ -4280,13 +4287,20 @@
         const isl = islandMap[r0]?.[c0];
 
         if (isStrictPass && isl) {
-          // Exact fit to the base map's island width/height gets top priority!
-          if (cols === isl.width) score += 130;
-          else if (cols < isl.width) score -= (isl.width - cols) * 18;
+          if (isl.width <= 2) {
+            // Exact fit to narrow 1-col / 2-col islands gets top priority
+            if (cols === isl.width) score += 130;
+            else if (cols < isl.width) score -= (isl.width - cols) * 18;
+          } else {
+            // Wide open zone (e.g. Q200~Q400 / P200~P400 10-col merged area): reward balanced rectangles & edge alignment
+            const aspect = Math.max(cols / rows, rows / cols);
+            score += 95 - aspect * 6;
+            if (c0 === isl.minC || c0 + cols - 1 === isl.maxC) score += 18;
+          }
           if (rows === isl.height) score += 75;
           // Prefer keeping a booth aligned cleanly to top/bottom edge of its island
           if (r0 === isl.minR || r0 + rows - 1 === isl.maxR) score += 22;
-          // Avoid overly skinny 1x16 or 1x20 strips when a wider 2x8 / 2x10 island is available
+          // Avoid overly skinny 1x16 or 1x20 strips when a wider island is available
           const aspect = Math.max(cols / rows, rows / cols);
           if (aspect > 6) score -= (aspect - 6) * 14;
         } else {
