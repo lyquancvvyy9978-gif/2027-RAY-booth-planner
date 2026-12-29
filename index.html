@@ -1568,6 +1568,43 @@
       margin-top: 2px;
       line-height: 1.4;
     }
+    @keyframes classicGlowPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.45), 0 0 14px rgba(59, 130, 246, 0.32), 0 0 26px rgba(99, 102, 241, 0.18);
+      }
+      50% {
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.72), 0 0 22px rgba(59, 130, 246, 0.52), 0 0 36px rgba(99, 102, 241, 0.30);
+      }
+    }
+    .auto-radio-card.compact {
+      align-items: center;
+      padding: 11px 14px;
+    }
+    .auto-radio-card.compact input[type="radio"] {
+      margin-top: 0;
+    }
+    .auto-radio-card.classic-glow {
+      border-color: #3b82f6;
+      background: linear-gradient(135deg, #eff6ff 0%, #eef2ff 55%, #f5f3ff 100%);
+      animation: classicGlowPulse 2.4s ease-in-out infinite;
+    }
+    .auto-radio-card.classic-glow .auto-radio-title {
+      color: #1d4ed8;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .classic-rec-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(135deg, #2563eb 0%, #6366f1 100%);
+      box-shadow: 0 0 10px rgba(79, 70, 229, 0.45);
+    }
     .auto-inline-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1956,33 +1993,17 @@
         <div class="auto-opt-group">
           <span class="auto-opt-title">1. 底圖形狀貼合模式</span>
           <div class="auto-radio-grid" id="auto-fit-mode-group">
-            <label class="auto-radio-card selected">
-              <input type="radio" name="auto-fit-mode" value="hybrid" checked onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
-              <div>
-                <div class="auto-radio-title">智慧貼合底圖區塊（推薦）</div>
-                <div class="auto-radio-desc">貼合底圖 Q 區 / P 區連貫區塊（含已開放規劃之 Q200~Q400、Q600~Q900、Q1100~Q1300 及 P 區對應走道），自動調整長寬外型，全程嚴格避開 6.1m 主走道、Q100/P100 與邊界缺角。</div>
-              </div>
+            <label class="auto-radio-card compact classic-glow selected">
+              <input type="radio" name="auto-fit-mode" value="classic" checked onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
+              <div class="auto-radio-title">🏛 經典模式 <span class="classic-rec-badge">✨ 推薦</span></div>
             </label>
-            <label class="auto-radio-card">
-              <input type="radio" name="auto-fit-mode" value="classic" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
-              <div>
-                <div class="auto-radio-title">🏛 經典模式（固定 17 家經典基座攤位，自動排入其餘攤位）</div>
-                <div class="auto-radio-desc">鎖定 17 家經典基座攤位（共 408 格，含鴻海 42、中華電信 36、中興保全 36、遠傳 30、桃園/北市 30、安全城市 36 等，固定不可移動），並將其餘導入的攤位自動排入剩餘空間（同名廠商自動合併不重複）。</div>
-              </div>
-            </label>
-            <label class="auto-radio-card">
-              <input type="radio" name="auto-fit-mode" value="strict" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
-              <div>
-                <div class="auto-radio-title">嚴格底圖格位模式（共 1,188 格）</div>
-                <div class="auto-radio-desc">僅排入底圖標準 Q/P 格位與已開放的 10 條 3m 走道（Q/P 200~400、600~900、1100~1300），保留 Q100/P100 與四條 6.1m 主走道。</div>
-              </div>
-            </label>
-            <label class="auto-radio-card">
+            <label class="auto-radio-card compact">
               <input type="radio" name="auto-fit-mode" value="flexible" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
-              <div>
-                <div class="auto-radio-title">大區塊彈性模式（僅避開 6.1m 主走道與外框缺角）</div>
-                <div class="auto-radio-desc">允許合併 3m 支走道以自由配置大型專館，同時遵守底圖外框形狀與四條 6.1m 主走道。</div>
-              </div>
+              <div class="auto-radio-title">大區塊彈性模式</div>
+            </label>
+            <label class="auto-radio-card compact">
+              <input type="radio" name="auto-fit-mode" value="hybrid" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
+              <div class="auto-radio-title">智慧貼合底圖區塊</div>
             </label>
           </div>
         </div>
