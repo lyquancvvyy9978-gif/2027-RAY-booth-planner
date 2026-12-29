@@ -1957,21 +1957,28 @@
           <span class="auto-opt-title">1. 底圖形狀貼合模式</span>
           <div class="auto-radio-grid" id="auto-fit-mode-group">
             <label class="auto-radio-card selected">
-              <input type="radio" name="auto-fit-mode" value="hybrid" checked onchange="syncAutoRadioStyles()" />
+              <input type="radio" name="auto-fit-mode" value="hybrid" checked onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
               <div>
                 <div class="auto-radio-title">智慧貼合底圖區塊（推薦）</div>
                 <div class="auto-radio-desc">貼合底圖 Q 區 / P 區連貫區塊（含已開放規劃之 Q200~Q400、Q600~Q900、Q1100~Q1300 及 P 區對應走道），自動調整長寬外型，全程嚴格避開 6.1m 主走道、Q100/P100 與邊界缺角。</div>
               </div>
             </label>
             <label class="auto-radio-card">
-              <input type="radio" name="auto-fit-mode" value="strict" onchange="syncAutoRadioStyles()" />
+              <input type="radio" name="auto-fit-mode" value="classic" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
+              <div>
+                <div class="auto-radio-title">🏛 經典模式（固定 17 家經典基座攤位，自動排入其餘攤位）</div>
+                <div class="auto-radio-desc">鎖定 17 家經典基座攤位（共 408 格，含鴻海 42、中華電信 36、中興保全 36、遠傳 30、桃園/北市 30、安全城市 36 等，固定不可移動），並將其餘導入的攤位自動排入剩餘空間（同名廠商自動合併不重複）。</div>
+              </div>
+            </label>
+            <label class="auto-radio-card">
+              <input type="radio" name="auto-fit-mode" value="strict" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
               <div>
                 <div class="auto-radio-title">嚴格底圖格位模式（共 1,188 格）</div>
                 <div class="auto-radio-desc">僅排入底圖標準 Q/P 格位與已開放的 10 條 3m 走道（Q/P 200~400、600~900、1100~1300），保留 Q100/P100 與四條 6.1m 主走道。</div>
               </div>
             </label>
             <label class="auto-radio-card">
-              <input type="radio" name="auto-fit-mode" value="flexible" onchange="syncAutoRadioStyles()" />
+              <input type="radio" name="auto-fit-mode" value="flexible" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
               <div>
                 <div class="auto-radio-title">大區塊彈性模式（僅避開 6.1m 主走道與外框缺角）</div>
                 <div class="auto-radio-desc">允許合併 3m 支走道以自由配置大型專館，同時遵守底圖外框形狀與四條 6.1m 主走道。</div>
@@ -4674,11 +4681,104 @@
       };
     }
 
+    // =========================================================
+    // 12D. CLASSIC MODE PRESET ANCHORS (經典模式：17 家固定基座攤位，共 408 格)
+    // =========================================================
+    const CLASSIC_MODE_ANCHORS = [
+      { key: 'classic_01', label: '鴻海精密工業股份有限公司',             domain: 'ai',     subcat: '交通', size: 42, cols: 7, rows: 6, col: 29, row: 9  },
+      { key: 'classic_02', label: '中華電信股份有限公司企業客戶分公司',     domain: 'ai',     subcat: '交通', size: 36, cols: 6, rows: 6, col: 29, row: 25 },
+      { key: 'classic_03', label: '中興保全科技股份有限公司台北分公司',     domain: 'ai',     subcat: '交通', size: 36, cols: 6, rows: 6, col: 21, row: 25 },
+      { key: 'classic_04', label: '遠傳電信股份有限公司',                 domain: 'ai',     subcat: '交通', size: 30, cols: 6, rows: 5, col: 29, row: 33 },
+      { key: 'classic_05', label: '台灣新光保全股份有限公司',             domain: 'ai',     subcat: '交通', size: 24, cols: 4, rows: 6, col: 36, row: 33 },
+      { key: 'classic_06', label: '台灣大哥大股份有限公司',               domain: 'ai',     subcat: '交通', size: 20, cols: 5, rows: 4, col: 29, row: 3  },
+      { key: 'classic_07', label: '臺灣綠色能源產業聯盟',                 domain: 'ai',     subcat: '交通', size: 20, cols: 5, rows: 4, col: 22, row: 3  },
+      { key: 'classic_08', label: '桃園市政府智慧城鄉發展委員會',         domain: 'gov',    subcat: '',     size: 30, cols: 6, rows: 5, col: 5,  row: 26 },
+      { key: 'classic_09', label: '臺北市政府資訊局',                     domain: 'gov',    subcat: '',     size: 30, cols: 6, rows: 5, col: 13, row: 26 },
+      { key: 'classic_10', label: '橙然能源股份有限公司',                 domain: 'energy', subcat: '',     size: 20, cols: 5, rows: 4, col: 13, row: 33 },
+      { key: 'classic_11', label: '凌群電腦股份有限公司',                 domain: 'ai',     subcat: '交通', size: 16, cols: 4, rows: 4, col: 36, row: 27 },
+      { key: 'classic_12', label: '英威康科技股份有限公司',               domain: 'ai',     subcat: '交通', size: 16, cols: 4, rows: 4, col: 23, row: 9  },
+      { key: 'classic_13', label: '國立陽明交通大學',                     domain: 'ai',     subcat: '交通', size: 16, cols: 4, rows: 4, col: 35, row: 3  },
+      { key: 'classic_14', label: '穎銳生醫股份有限公司',                 domain: 'ai',     subcat: '交通', size: 12, cols: 3, rows: 4, col: 13, row: 3  },
+      { key: 'classic_15', label: '社團法人台灣數位健康產業發展協會',     domain: 'ai',     subcat: '交通', size: 12, cols: 3, rows: 4, col: 17, row: 3  },
+      { key: 'classic_16', label: '高雄市政府',                           domain: 'gov',    subcat: '',     size: 12, cols: 4, rows: 3, col: 7,  row: 33 },
+      { key: 'classic_17', label: '',                                     domain: 'safe',   subcat: '',     size: 36, cols: 6, rows: 6, col: 21, row: 33 }
+    ];
+
+    function normalizeExhibitorName(name) {
+      return String(name || '')
+        .trim()
+        .replace(/\s+/g, '')
+        .replace(/臺/g, '台')
+        .toLowerCase();
+    }
+
+    function prepareClassicModeLayout(floorId, allBooths, keepOtherLocked = true) {
+      const cfg = FLOORS[floorId];
+      const remaining = allBooths.slice();
+      const classicFixed = [];
+      let matchedCount = 0;
+
+      CLASSIC_MODE_ANCHORS.forEach(anchor => {
+        const anchorNorm = normalizeExhibitorName(anchor.label);
+        let matchIdx = remaining.findIndex(b => b.classicKey === anchor.key);
+        if (matchIdx === -1 && anchorNorm) {
+          matchIdx = remaining.findIndex(b => normalizeExhibitorName(b.label) === anchorNorm);
+        }
+        // For the unnamed 安全城市 36-booth anchor, also match an existing unnamed 36-booth safe block if present
+        if (matchIdx === -1 && !anchorNorm) {
+          matchIdx = remaining.findIndex(b => !normalizeExhibitorName(b.label) && b.domain === anchor.domain && b.size === anchor.size);
+        }
+
+        let matched = null;
+        if (matchIdx !== -1) {
+          matched = remaining.splice(matchIdx, 1)[0];
+          matchedCount++;
+        }
+
+        classicFixed.push({
+          id: matched?.id || anchor.key,
+          classicKey: anchor.key,
+          size: anchor.size,
+          cols: anchor.cols,
+          rows: anchor.rows,
+          x: cfg.originX + (anchor.col - 1) * cfg.cellW,
+          y: cfg.originY + (anchor.row - 1) * cfg.cellH,
+          domain: anchor.domain,
+          subcat: matched?.subcat || anchor.subcat,
+          label: anchor.label,
+          locked: true
+        });
+      });
+
+      const otherLocked = keepOtherLocked ? remaining.filter(b => b.locked) : [];
+      const movable = keepOtherLocked ? remaining.filter(b => !b.locked) : remaining;
+      return {
+        fixedBooths: classicFixed.concat(otherLocked),
+        movableBooths: movable,
+        classicCount: classicFixed.length,
+        matchedCount
+      };
+    }
+
     function autoPackBoothsForFloor(floorId, newItems, replaceExisting) {
       const fId = FLOORS[floorId] ? floorId : '1F';
+      const activeFitMode = document.querySelector('input[name="auto-fit-mode"]:checked')?.value || 'hybrid';
       const existing = replaceExisting ? [] : (state.floors[fId] || []).slice();
+
+      if (activeFitMode === 'classic') {
+        const combined = existing.concat(newItems);
+        const prep = prepareClassicModeLayout(fId, combined, true);
+        const res = runShapeAutoLayout(fId, prep.movableBooths, prep.fixedBooths, {
+          fitMode: 'hybrid',
+          strategy: 'domain',
+          zonePref: 'auto'
+        });
+        state.floors[fId] = res.booths;
+        return newItems.length;
+      }
+
       const res = runShapeAutoLayout(fId, newItems, existing, {
-        fitMode: 'hybrid',
+        fitMode: activeFitMode === 'strict' || activeFitMode === 'flexible' ? activeFitMode : 'hybrid',
         strategy: 'domain',
         zonePref: 'auto'
       });
@@ -4696,20 +4796,37 @@
 
     function refreshAutoLayoutModalStats() {
       const booths = state.floors[state.currentFloor] || [];
+      const fitMode = document.querySelector('input[name="auto-fit-mode"]:checked')?.value || 'hybrid';
       const keepLocked = document.getElementById('auto-keep-locked')?.checked ?? true;
-      const locked = keepLocked ? booths.filter(b => b.locked) : [];
-      const movable = keepLocked ? booths.filter(b => !b.locked) : booths;
-      const movableCells = movable.reduce((s, b) => s + b.size, 0);
+
+      let lockedCount = 0;
+      let movableCount = 0;
+      let movableCells = 0;
+
+      if (fitMode === 'classic') {
+        const prep = prepareClassicModeLayout(state.currentFloor, booths, keepLocked);
+        lockedCount = prep.fixedBooths.length;
+        movableCount = prep.movableBooths.length;
+        movableCells = prep.movableBooths.reduce((s, b) => s + b.size, 0);
+      } else {
+        const locked = keepLocked ? booths.filter(b => b.locked) : [];
+        const movable = keepLocked ? booths.filter(b => !b.locked) : booths;
+        lockedCount = locked.length;
+        movableCount = movable.length;
+        movableCells = movable.reduce((s, b) => s + b.size, 0);
+      }
 
       document.getElementById('auto-stat-capacity').textContent = `${getFloorShapeCapacity()} 格`;
-      document.getElementById('auto-stat-movable').textContent = `${movable.length} 家 / ${movableCells} 格`;
-      document.getElementById('auto-stat-locked').textContent = `${locked.length} 家`;
+      document.getElementById('auto-stat-movable').textContent = `${movableCount} 家 / ${movableCells} 格`;
+      document.getElementById('auto-stat-locked').textContent = fitMode === 'classic'
+        ? `${lockedCount} 家（含經典 17 家）`
+        : `${lockedCount} 家`;
 
       const emptyBanner = document.getElementById('auto-empty-banner');
-      if (emptyBanner) emptyBanner.style.display = booths.length === 0 ? 'flex' : 'none';
+      if (emptyBanner) emptyBanner.style.display = (booths.length === 0 && fitMode !== 'classic') ? 'flex' : 'none';
 
       const runBtn = document.getElementById('btn-run-auto-layout');
-      if (runBtn) runBtn.disabled = movable.length === 0;
+      if (runBtn) runBtn.disabled = (fitMode !== 'classic' && movableCount === 0);
     }
 
     function openAutoLayoutModal() {
@@ -4724,21 +4841,30 @@
 
     function executeAutoLayoutFromModal() {
       const booths = state.floors[state.currentFloor] || [];
-      if (!booths.length) {
+      const fitMode = document.querySelector('input[name="auto-fit-mode"]:checked')?.value || 'hybrid';
+      if (!booths.length && fitMode !== 'classic') {
         showToast('目前尚無攤位可排位，請先新增攤位或匯入 CSV');
         return;
       }
-      const fitMode = document.querySelector('input[name="auto-fit-mode"]:checked')?.value || 'hybrid';
       const strategy = document.getElementById('auto-strategy')?.value || 'domain';
       const zonePref = document.getElementById('auto-zone-pref')?.value || 'auto';
       const keepLocked = document.getElementById('auto-keep-locked')?.checked ?? true;
       const showMask = document.getElementById('auto-show-mask')?.checked ?? true;
 
-      const fixedBooths = keepLocked ? booths.filter(b => b.locked) : [];
-      const movableBooths = keepLocked ? booths.filter(b => !b.locked) : booths;
+      let fixedBooths, movableBooths, effectiveFitMode = fitMode, classicInfo = null;
+      if (fitMode === 'classic') {
+        const prep = prepareClassicModeLayout(state.currentFloor, booths, keepLocked);
+        fixedBooths = prep.fixedBooths;
+        movableBooths = prep.movableBooths;
+        effectiveFitMode = 'hybrid';
+        classicInfo = prep;
+      } else {
+        fixedBooths = keepLocked ? booths.filter(b => b.locked) : [];
+        movableBooths = keepLocked ? booths.filter(b => !b.locked) : booths;
+      }
 
       const res = runShapeAutoLayout(state.currentFloor, movableBooths, fixedBooths, {
-        fitMode,
+        fitMode: effectiveFitMode,
         strategy,
         zonePref
       });
@@ -4756,10 +4882,14 @@
       fitToHall();
 
       const totalCells = movableBooths.reduce((s, b) => s + b.size, 0);
-      const detail = res.overflowCount > 0
-        ? `（標準貼合 ${res.strictCount}、跨支走道 ${res.flexCount}、超出容量 ${res.overflowCount}）`
-        : `（標準島區貼合 ${res.strictCount} 家${res.flexCount ? `、大型跨支走道 ${res.flexCount} 家` : ''}）`;
-      showToast(`✨ 已依底圖形狀自動排位 ${res.placedCount} 家 / ${totalCells} 格 ${detail}`);
+      if (classicInfo) {
+        showToast(`🏛 經典模式排位完成：鎖定 ${classicInfo.classicCount} 家經典基座（408 格），已自動排入其餘 ${res.placedCount} 家 / ${totalCells} 格`);
+      } else {
+        const detail = res.overflowCount > 0
+          ? `（標準貼合 ${res.strictCount}、跨支走道 ${res.flexCount}、超出容量 ${res.overflowCount}）`
+          : `（標準島區貼合 ${res.strictCount} 家${res.flexCount ? `、大型跨支走道 ${res.flexCount} 家` : ''}）`;
+        showToast(`✨ 已依底圖形狀自動排位 ${res.placedCount} 家 / ${totalCells} 格 ${detail}`);
+      }
     }
 
     function loadDemoBoothsAndAutoLayout() {
