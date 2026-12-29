@@ -1708,7 +1708,7 @@
 
         <div class="panel-section" style="flex:1;">
           <div class="section-header">
-            <span class="section-title">2. 攤位數級距（17 種）</span>
+            <span class="section-title">2. 攤位數級距（19 種）</span>
             <span class="section-hint">拖曳或點擊新增</span>
           </div>
           <div id="tier-grid" class="tier-grid"></div>
@@ -1924,7 +1924,7 @@
       <div class="modal-header">
         <div>
           <div id="auto-layout-title" class="modal-title">✨ 依底圖形狀自動排列攤位</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">自動分析底圖區塊形狀、3m 支走道與 6.1m 主走道，智慧調整長寬外型並貼合排列</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">1~4 攤位可相鄰或獨立；6 攤位以上嚴格不相鄰（四周留走道），並依 19 種指定級距長寬自動排位</div>
         </div>
         <button class="icon-btn" onclick="closeAutoLayoutModal()" title="關閉">✕</button>
       </div>
@@ -2111,27 +2111,60 @@
       return FLOOR_DOMAINS[floorId] || FLOOR_DOMAINS['1F'];
     }
 
-    // All 17 required booth tiers with standard rectangular factorizations [cols, rows]
+    // All 19 standard booth tiers with user-specified primary shapes [cols, rows]
     const TIERS = [
       { size: 1,  shapes: [[1, 1]] },
       { size: 2,  shapes: [[1, 2], [2, 1]] },
       { size: 3,  shapes: [[1, 3], [3, 1]] },
       { size: 4,  shapes: [[2, 2], [1, 4], [4, 1]] },
-      { size: 6,  shapes: [[2, 3], [3, 2], [1, 6]] },
-      { size: 8,  shapes: [[2, 4], [4, 2], [1, 8]] },
-      { size: 9,  shapes: [[3, 3], [1, 9]] },
-      { size: 12, shapes: [[2, 6], [4, 3], [3, 4], [6, 2]] },
+      { size: 6,  shapes: [[2, 3], [3, 2]] },
+      { size: 8,  shapes: [[4, 2], [2, 4]] },
+      { size: 9,  shapes: [[3, 3]] },
+      { size: 12, shapes: [[6, 2], [2, 6], [4, 3], [3, 4]] },
       { size: 15, shapes: [[5, 3], [3, 5]] },
-      { size: 16, shapes: [[2, 8], [4, 4], [8, 2]] },
-      { size: 20, shapes: [[2, 10], [5, 4], [4, 5], [10, 2]] },
+      { size: 16, shapes: [[8, 2], [2, 8], [4, 4]] },
+      { size: 20, shapes: [[5, 4], [4, 5], [10, 2]] },
       { size: 24, shapes: [[6, 4], [4, 6], [8, 3], [3, 8]] },
       { size: 25, shapes: [[5, 5]] },
       { size: 30, shapes: [[6, 5], [5, 6], [10, 3]] },
       { size: 36, shapes: [[6, 6], [9, 4], [4, 9]] },
       { size: 40, shapes: [[8, 5], [5, 8], [10, 4]] },
-      { size: 42, shapes: [[7, 6], [6, 7]] }
+      { size: 42, shapes: [[7, 6], [6, 7]] },
+      { size: 49, shapes: [[7, 7]] },
+      { size: 50, shapes: [[5, 10], [10, 5]] }
     ];
     const TIER_MAP = Object.fromEntries(TIERS.map(t => [t.size, t]));
+
+    // Strict auto-layout shape rules:
+    // 1~4 攤位：可相鄰、也可不相鄰
+    // 6 攤位以上：不可相鄰（四周保留走道間隔）
+    const AUTO_LAYOUT_TIER_SHAPES = {
+      1:  [[1, 1]],
+      2:  [[1, 2]],
+      3:  [[1, 3]],
+      4:  [[2, 2]],
+      6:  [[2, 3], [3, 2]],
+      8:  [[4, 2]],
+      9:  [[3, 3]],
+      12: [[6, 2]],
+      15: [[5, 3]],
+      16: [[8, 2]],
+      20: [[5, 4]],
+      24: [[6, 4]],
+      25: [[5, 5]],
+      30: [[6, 5]],
+      36: [[6, 6]],
+      40: [[8, 5]],
+      42: [[7, 6]],
+      49: [[7, 7]],
+      50: [[5, 10]]
+    };
+
+    function getAutoLayoutShapes(size, preferredCols = null, preferredRows = null) {
+      const n = Math.max(1, Math.round(Number(size) || 1));
+      if (AUTO_LAYOUT_TIER_SHAPES[n]) return AUTO_LAYOUT_TIER_SHAPES[n];
+      return getAllFactorizations(n, preferredCols, preferredRows);
+    }
 
     function getShapesForSize(size) {
       if (TIER_MAP[size]) return TIER_MAP[size].shapes;
@@ -4234,14 +4267,41 @@
       const { cfg, maxCols, maxRows, mask, islandMap, strictGrid, flexGrid, mainAisleAdj } = ctx;
 
       const occupied = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
-      const markBoothOccupied = (b) => {
-        const c0 = Math.max(0, Math.round((b.x - cfg.originX) / cfg.cellW));
-        const r0 = Math.max(0, Math.round((b.y - cfg.originY) / cfg.cellH));
-        for (let r = r0; r < Math.min(maxRows, r0 + b.rows); r++) {
-          for (let c = c0; c < Math.min(maxCols, c0 + b.cols); c++) {
+      // 6 攤位以上不可相鄰：記錄所有已放置 6+ 攤位四周 1 格（3m 走道）禁靠區
+      const isolatedHalo4 = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
+      const isolatedHalo8 = Array.from({ length: maxRows }, () => Array(maxCols).fill(false));
+
+      const markCellsPlaced = (c0, r0, cols, rows, size) => {
+        const rEnd = Math.min(maxRows, r0 + rows);
+        const cEnd = Math.min(maxCols, c0 + cols);
+        for (let r = Math.max(0, r0); r < rEnd; r++) {
+          for (let c = Math.max(0, c0); c < cEnd; c++) {
             occupied[r][c] = true;
           }
         }
+        if (size >= 6) {
+          // 8-connected 1-cell ring (full 3m walkway around island)
+          for (let r = Math.max(0, r0 - 1); r < Math.min(maxRows, r0 + rows + 1); r++) {
+            for (let c = Math.max(0, c0 - 1); c < Math.min(maxCols, c0 + cols + 1); c++) {
+              isolatedHalo8[r][c] = true;
+            }
+          }
+          // 4-connected 1-cell border (no shared edges)
+          for (let c = Math.max(0, c0); c < cEnd; c++) {
+            if (r0 - 1 >= 0) isolatedHalo4[r0 - 1][c] = true;
+            if (r0 + rows < maxRows) isolatedHalo4[r0 + rows][c] = true;
+          }
+          for (let r = Math.max(0, r0); r < rEnd; r++) {
+            if (c0 - 1 >= 0) isolatedHalo4[r][c0 - 1] = true;
+            if (c0 + cols < maxCols) isolatedHalo4[r][c0 + cols] = true;
+          }
+        }
+      };
+
+      const markBoothOccupied = (b) => {
+        const c0 = Math.max(0, Math.round((b.x - cfg.originX) / cfg.cellW));
+        const r0 = Math.max(0, Math.round((b.y - cfg.originY) / cfg.cellH));
+        markCellsPlaced(c0, r0, b.cols, b.rows, b.size);
       };
       fixedBooths.forEach(markBoothOccupied);
 
@@ -4273,11 +4333,31 @@
         return (domainOrder[a.domain] ?? 9) - (domainOrder[b.domain] ?? 9) || b.size - a.size;
       });
 
-      const canPlaceOn = (c0, r0, cols, rows, allowGrid) => {
+      const canPlaceOn = (c0, r0, cols, rows, allowGrid, isIsolated, requireFullRing) => {
         if (c0 < 0 || r0 < 0 || c0 + cols > maxCols || r0 + rows > maxRows) return false;
+        const haloGrid = requireFullRing ? isolatedHalo8 : isolatedHalo4;
         for (let r = r0; r < r0 + rows; r++) {
           for (let c = c0; c < c0 + cols; c++) {
-            if (!allowGrid[r][c] || occupied[r][c]) return false;
+            if (!allowGrid[r][c] || occupied[r][c] || haloGrid[r][c]) return false;
+          }
+        }
+        // 6 攤位以上：不可與任何已放置攤位（含 1~4 攤位與 6+ 攤位）相鄰
+        if (isIsolated) {
+          if (requireFullRing) {
+            for (let r = Math.max(0, r0 - 1); r < Math.min(maxRows, r0 + rows + 1); r++) {
+              for (let c = Math.max(0, c0 - 1); c < Math.min(maxCols, c0 + cols + 1); c++) {
+                if (occupied[r][c]) return false;
+              }
+            }
+          } else {
+            for (let c = c0; c < c0 + cols; c++) {
+              if (r0 - 1 >= 0 && occupied[r0 - 1][c]) return false;
+              if (r0 + rows < maxRows && occupied[r0 + rows][c]) return false;
+            }
+            for (let r = r0; r < r0 + rows; r++) {
+              if (c0 - 1 >= 0 && occupied[r][c0 - 1]) return false;
+              if (c0 + cols < maxCols && occupied[r][c0 + cols]) return false;
+            }
           }
         }
         return true;
@@ -4293,21 +4373,16 @@
             if (cols === isl.width) score += 130;
             else if (cols < isl.width) score -= (isl.width - cols) * 18;
           } else {
-            // Wide open zone (e.g. Q200~Q400 / P200~P400 10-col merged area): reward balanced rectangles & edge alignment
+            // Wide open zone: reward balanced alignment against zone borders
             const aspect = Math.max(cols / rows, rows / cols);
-            score += 95 - aspect * 6;
-            if (c0 === isl.minC || c0 + cols - 1 === isl.maxC) score += 18;
+            score += 95 - aspect * 4;
+            if (c0 === isl.minC || c0 + cols - 1 === isl.maxC) score += 20;
           }
           if (rows === isl.height) score += 75;
-          // Prefer keeping a booth aligned cleanly to top/bottom edge of its island
           if (r0 === isl.minR || r0 + rows - 1 === isl.maxR) score += 22;
-          // Avoid overly skinny 1x16 or 1x20 strips when a wider island is available
-          const aspect = Math.max(cols / rows, rows / cols);
-          if (aspect > 6) score -= (aspect - 6) * 14;
         } else {
-          // In flexible mode, prefer balanced rectangular proportions over skinny strips
           const aspect = Math.max(cols / rows, rows / cols);
-          score -= aspect * 10;
+          score -= aspect * 8;
         }
 
         // Main-aisle frontage bonus (especially valuable for larger booths)
@@ -4317,17 +4392,19 @@
             if (mainAisleAdj[r][c]) frontage++;
           }
         }
-        score += frontage * (item.size >= 8 ? 8 : 3.5);
+        score += frontage * (item.size >= 6 ? 8 : 3.5);
 
-        // Edge-hugging & compactness bonus (reduces orphan 1-cell gaps)
+        // Edge-hugging & compactness bonus
+        // For 6+ booths, hugging hall/main-aisle boundaries or leaving an exact 1-cell walkway next to other booths keeps aisles crisp
         let touches = 0;
+        const isIso = item.size >= 6;
         for (let c = c0; c < c0 + cols; c++) {
-          if (r0 === 0 || occupied[r0 - 1][c] || !strictGrid[r0 - 1][c]) touches++;
-          if (r0 + rows >= maxRows || occupied[r0 + rows][c] || !strictGrid[r0 + rows][c]) touches++;
+          if (r0 === 0 || !strictGrid[r0 - 1][c] || (!isIso && occupied[r0 - 1][c])) touches++;
+          if (r0 + rows >= maxRows || !strictGrid[r0 + rows][c] || (!isIso && occupied[r0 + rows][c])) touches++;
         }
         for (let r = r0; r < r0 + rows; r++) {
-          if (c0 === 0 || occupied[r][c0 - 1] || !strictGrid[r][c0 - 1]) touches++;
-          if (c0 + cols >= maxCols || occupied[r][c0 + cols] || !strictGrid[r][c0 + cols]) touches++;
+          if (c0 === 0 || !strictGrid[r][c0 - 1] || (!isIso && occupied[r][c0 - 1])) touches++;
+          if (c0 + cols >= maxCols || !strictGrid[r][c0 + cols] || (!isIso && occupied[r][c0 + cols])) touches++;
         }
         score += touches * 4.5;
 
@@ -4350,7 +4427,6 @@
           const dist = Math.abs(centerC - anchor.c) + Math.abs(centerR - anchor.r) * 1.15;
           score -= dist * 3.2;
         } else {
-          // Slight tie-breaker favoring center-north to south-east reading order
           score -= (r0 * 0.35 + c0 * 0.15);
         }
 
@@ -4358,20 +4434,27 @@
       };
 
       const findBestSpot = (shapes, item, allowGrid, isStrictPass) => {
-        let best = null;
-        for (const [cols, rows] of shapes) {
-          if (cols > maxCols || rows > maxRows) continue;
-          for (let r = 0; r <= maxRows - rows; r++) {
-            for (let c = 0; c <= maxCols - cols; c++) {
-              if (!canPlaceOn(c, r, cols, rows, allowGrid)) continue;
-              const s = scoreCandidate(c, r, cols, rows, item, isStrictPass);
-              if (!best || s > best.score) {
-                best = { c, r, cols, rows, score: s };
+        const isIsolated = item.size >= 6;
+        // First pass: full 8-connected 1-cell ring around 6+ booths (clean 3m aisles including corners)
+        // Fallback pass: strict 4-connected border (still zero shared edges / strictly non-adjacent)
+        const ringModes = isIsolated ? [true, false] : [false];
+        for (const requireFullRing of ringModes) {
+          let best = null;
+          for (const [cols, rows] of shapes) {
+            if (cols > maxCols || rows > maxRows) continue;
+            for (let r = 0; r <= maxRows - rows; r++) {
+              for (let c = 0; c <= maxCols - cols; c++) {
+                if (!canPlaceOn(c, r, cols, rows, allowGrid, isIsolated, requireFullRing)) continue;
+                const s = scoreCandidate(c, r, cols, rows, item, isStrictPass);
+                if (!best || s > best.score) {
+                  best = { c, r, cols, rows, score: s };
+                }
               }
             }
           }
+          if (best) return best;
         }
-        return best;
+        return null;
       };
 
       const placed = [];
@@ -4380,7 +4463,7 @@
       let overflowCount = 0;
 
       sorted.forEach((item, idx) => {
-        const shapes = getAllFactorizations(item.size, item.cols, item.rows);
+        const shapes = getAutoLayoutShapes(item.size, item.cols, item.rows);
         let spot = null;
         let usedStrict = false;
 
@@ -4399,8 +4482,8 @@
           spot = findBestSpot(shapes, item, flexGrid, false);
         }
 
-        let cols = item.cols || shapes[0][0];
-        let rows = item.rows || shapes[0][1];
+        let cols = shapes[0][0];
+        let rows = shapes[0][1];
         let x, y;
 
         if (spot) {
@@ -4408,11 +4491,7 @@
           rows = spot.rows;
           x = cfg.originX + spot.c * cfg.cellW;
           y = cfg.originY + spot.r * cfg.cellH;
-          for (let r = spot.r; r < Math.min(maxRows, spot.r + rows); r++) {
-            for (let c = spot.c; c < Math.min(maxCols, spot.c + cols); c++) {
-              occupied[r][c] = true;
-            }
-          }
+          markCellsPlaced(spot.c, spot.r, cols, rows, item.size);
           if (usedStrict) strictCount++; else flexCount++;
 
           if (!domainCentroids[item.domain]) domainCentroids[item.domain] = { sumC: 0, sumR: 0, count: 0 };
