@@ -1998,6 +1998,13 @@
           </div>
         </div>
 
+        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:11.5px;color:var(--text-secondary);line-height:1.55;">
+          <strong style="color:var(--text-primary);display:block;margin-bottom:3px;">預設領域優先區域規則（排滿為止，超出自動順排他區）</strong>
+          • <strong style="color:#ea580c;">AI應用</strong>：優先排入 <strong>P100~P700、Q100~Q700</strong><br />
+          • <strong style="color:#2563eb;">智慧治理</strong>：優先排入 <strong>P1200~P700、Q100~Q700</strong><br />
+          • <strong style="color:#dc2626;">安全城市</strong>：優先排入 <strong>P900~P500（P區主走道以下）</strong>
+        </div>
+
         <div class="csv-options-row" style="margin-bottom:0;">
           <label><input id="auto-keep-locked" type="checkbox" checked onchange="refreshAutoLayoutModalStats()" /> 保留已鎖定（🔒）攤位位置不動</label>
           <label><input id="auto-show-mask" type="checkbox" checked /> 排位後同步顯示底圖形狀遮罩</label>
@@ -4305,16 +4312,39 @@
       };
       fixedBooths.forEach(markBoothOccupied);
 
-      // Natural zone anchors for domain clustering on the 1F hall (Q north, P south)
+      // Domain zone-priority anchors matching user zoning rules
       const domainAnchors = {
-        gov:      { c: 19, r: 12 }, // Q區中央主走道
-        ai:       { c: 19, r: 24 }, // P區中央主走道
-        safe:     { c: 5,  r: 12 }, // Q區西側
-        energy:   { c: 33, r: 24 }, // P區東側
-        facility: { c: 33, r: 12 }  // Q區東側入口近端
+        safe:     { c: 20, r: 34 }, // P900~P500 P區主走道以下
+        ai:       { c: 30, r: 22 }, // P100~P700 & Q100~Q700
+        gov:      { c: 13, r: 24 }, // P1200~P700 & Q100~Q700
+        energy:   { c: 5,  r: 12 }, // Q1100~Q1400 西北區
+        facility: { c: 18, r: 12 }  // Q600~Q1000 中北區
       };
-      const domainOrder = { gov: 0, ai: 1, safe: 2, energy: 3, facility: 4 };
+      // Placement priority: safe first (dedicated compact bottom strip), then ai, then gov, then energy/facility
+      const domainOrder = { safe: 0, ai: 1, gov: 2, energy: 3, facility: 4 };
       const domainCentroids = {};
+
+      // Exact domain preferred-zone predicates (cols: 0=Q1400..39=Q100 east; rows: 0..18=Q, 19..37=P, 32..37=below P main aisle)
+      const hasDomainPreferredZone = (domain) => domain === 'ai' || domain === 'gov' || domain === 'safe';
+      const isInDomainPreferredZone = (domain, c0, r0, cols, rows) => {
+        const c1 = c0 + cols - 1;
+        const r1 = r0 + rows - 1;
+        if (domain === 'safe') {
+          // P900 (col 14) ~ P500 (col 25, west of 6m P500 aisle 26..27), P區主走道以下 (rows 32..37)
+          return r0 >= 32 && r1 <= 37 && c0 >= 14 && c1 <= 25;
+        }
+        if (domain === 'ai') {
+          // P100~P700 & Q100~Q700 (cols 20..39, both Q & P rows)
+          return c0 >= 20 && c1 <= 39;
+        }
+        if (domain === 'gov') {
+          // P1200~P700 (cols 5..20, P rows 19..37) OR Q100~Q700 (cols 20..39, Q rows 0..18)
+          const inP1200to700 = r0 >= 19 && r1 <= 37 && c0 >= 5 && c1 <= 20;
+          const inQ100to700 = r0 >= 0 && r1 <= 18 && c0 >= 20 && c1 <= 39;
+          return inP1200to700 || inQ100to700;
+        }
+        return true;
+      };
 
       // Seed centroids from already-locked booths of each domain
       fixedBooths.forEach(b => {
@@ -4434,24 +4464,28 @@
 
       const findBestSpot = (shapes, item, allowGrid, isStrictPass) => {
         const isIsolated = item.size >= 3;
-        // First pass: full 8-connected 1-cell ring around 3+ booths (clean 3m aisles including corners)
-        // Fallback pass: strict 4-connected border (still zero shared edges / strictly non-adjacent)
         const ringModes = isIsolated ? [true, false] : [false];
-        for (const requireFullRing of ringModes) {
-          let best = null;
-          for (const [cols, rows] of shapes) {
-            if (cols > maxCols || rows > maxRows) continue;
-            for (let r = 0; r <= maxRows - rows; r++) {
-              for (let c = 0; c <= maxCols - cols; c++) {
-                if (!canPlaceOn(c, r, cols, rows, allowGrid, isIsolated, requireFullRing)) continue;
-                const s = scoreCandidate(c, r, cols, rows, item, isStrictPass);
-                if (!best || s > best.score) {
-                  best = { c, r, cols, rows, score: s };
+        // Priority Pass 1: strictly inside the domain's designated priority zone (until exhausted)
+        // Fallback Pass 2: anywhere else in the hall if the preferred zone is full
+        const zonePasses = hasDomainPreferredZone(item.domain) ? [true, false] : [false];
+        for (const restrictToPreferredZone of zonePasses) {
+          for (const requireFullRing of ringModes) {
+            let best = null;
+            for (const [cols, rows] of shapes) {
+              if (cols > maxCols || rows > maxRows) continue;
+              for (let r = 0; r <= maxRows - rows; r++) {
+                for (let c = 0; c <= maxCols - cols; c++) {
+                  if (restrictToPreferredZone && !isInDomainPreferredZone(item.domain, c, r, cols, rows)) continue;
+                  if (!canPlaceOn(c, r, cols, rows, allowGrid, isIsolated, requireFullRing)) continue;
+                  const s = scoreCandidate(c, r, cols, rows, item, isStrictPass);
+                  if (!best || s > best.score) {
+                    best = { c, r, cols, rows, score: s };
+                  }
                 }
               }
             }
+            if (best) return best;
           }
-          if (best) return best;
         }
         return null;
       };
