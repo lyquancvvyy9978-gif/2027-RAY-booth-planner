@@ -1993,16 +1993,16 @@
         <div class="auto-opt-group">
           <span class="auto-opt-title">1. 底圖形狀貼合模式</span>
           <div class="auto-radio-grid" id="auto-fit-mode-group">
-            <label class="auto-radio-card compact classic-glow selected">
-              <input type="radio" name="auto-fit-mode" value="classic" checked onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
+            <label class="auto-radio-card compact classic-glow" style="display:none;" aria-hidden="true">
+              <input type="radio" name="auto-fit-mode" value="classic" disabled onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
               <div class="auto-radio-title">🏛 經典模式 <span class="classic-rec-badge">✨ 推薦</span></div>
             </label>
             <label class="auto-radio-card compact">
               <input type="radio" name="auto-fit-mode" value="flexible" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
               <div class="auto-radio-title">大區塊彈性模式</div>
             </label>
-            <label class="auto-radio-card compact">
-              <input type="radio" name="auto-fit-mode" value="hybrid" onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
+            <label class="auto-radio-card compact selected">
+              <input type="radio" name="auto-fit-mode" value="hybrid" checked onchange="syncAutoRadioStyles();refreshAutoLayoutModalStats();" />
               <div class="auto-radio-title">智慧貼合底圖區塊</div>
             </label>
           </div>
